@@ -25,7 +25,7 @@ export default function StageActions({ wide, onWide, onRecord, onStill, recordin
             download={video.filename}
             className="flex items-center gap-2 rounded-full border border-[#ff5e3a]/40 bg-[#ff5e3a]/10 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#ffb59f] transition hover:bg-[#ff5e3a]/20"
           >
-            <Download className="h-3.5 w-3.5" /> Download · {video.size}
+            <Film className="h-3.5 w-3.5" /> Save again · {video.size}
           </a>
         ) : null}
 
@@ -44,8 +44,8 @@ export default function StageActions({ wide, onWide, onRecord, onStill, recordin
           disabled={recording || !canRecord}
           className="flex items-center gap-2 rounded-full bg-[#ff5e3a] px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-black transition hover:bg-[#ff7a5c] disabled:opacity-50"
         >
-          {recording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Film className="h-3.5 w-3.5" />}
-          {recording ? "Recording" : "Record 1706²"}
+          {recording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+          {recording ? "Rendering" : "Download 1706²"}
         </button>
       </div>
     </div>

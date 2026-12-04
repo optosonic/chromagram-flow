@@ -94,11 +94,13 @@ function IntroStudio() {
     });
     const blob = await capture.stop();
     setRecording(false);
-    setVideo({
-      url: URL.createObjectURL(blob),
-      filename: `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-60fps.${capture.extension}`,
-      size: `${(blob.size / 1048576).toFixed(1)} MB`,
-    });
+    const url = URL.createObjectURL(blob);
+    const filename = `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-60fps.${capture.extension}`;
+    setVideo({ url, filename, size: `${(blob.size / 1048576).toFixed(1)} MB` });
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
   };
 
   const handleStill = () => {
