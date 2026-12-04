@@ -31,8 +31,15 @@ export const COMPOSITE_FRAG = `
 precision highp float;
 varying vec2 v_uv;
 uniform sampler2D u_scene;
+uniform sampler2D u_bloom;
+uniform sampler2D u_glow;
+
 void main() {
-  // No added light, tint, or tone mapping: preserve sRGB strokes on black.
-  gl_FragColor = vec4(texture2D(u_scene, v_uv).rgb, 1.0);
+  // Keep the sampled strokes as the master; the blend sits behind them.
+  vec3 base = texture2D(u_scene, v_uv).rgb;
+  vec3 near = texture2D(u_bloom, v_uv).rgb;
+  vec3 far = texture2D(u_glow, v_uv).rgb;
+  vec3 c = base * 0.96 + near * 0.26 + far * 0.14;
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 `;

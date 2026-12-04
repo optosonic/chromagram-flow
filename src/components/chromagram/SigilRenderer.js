@@ -1,4 +1,4 @@
-import { COMPOSITE_FRAG, VERT } from "@/components/chromagram/shaders";
+import { BLUR_FRAG, COMPOSITE_FRAG, VERT } from "@/components/chromagram/shaders";
 import { FIELD_VERT, FIELD_FRAG } from "@/components/chromagram/field-shaders";
 import { buildSigilGeometry } from "@/components/chromagram/sigil-geometry";
 
@@ -47,8 +47,16 @@ export default class SigilRenderer {
       ["a_pos", 2, 0], ["a_normal", 2, 2], ["a_side", 1, 4],
       ["a_width", 1, 5], ["a_color", 3, 6], ["a_seed", 1, 9],
     ].map(([name, count, offset]) => ({ location: gl.getAttribLocation(this.fieldProg.program, name), count, offset }));
-    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene"]);
+    this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
+    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
+
     this.scene = this.target(EXPORT_SIZE);
+    const near = Math.round(EXPORT_SIZE / 4);
+    const far = Math.round(EXPORT_SIZE / 16);
+    this.blurA = this.target(near);
+    this.blurB = this.target(near);
+    this.blurC = this.target(far);
+    this.blurD = this.target(far);
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -99,6 +107,19 @@ export default class SigilRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  blur(from, to, horizontal) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, from.texture);
+    this.pass(this.blurProg, to, (u) => {
+      if (u.u_tex) gl.uniform1i(u.u_tex, 0);
+      if (u.u_step) {
+        const step = (to.size > this.size / 4 ? 1.4 : 2.6) / to.size;
+        gl.uniform2f(u.u_step, horizontal ? step : 0, horizontal ? 0 : step);
+      }
+    });
+  }
+
   render(time, duration = 8) {
     const gl = this.gl;
     const span = duration > 0 ? duration : 1;
@@ -125,22 +146,34 @@ export default class SigilRenderer {
     gl.disable(gl.BLEND);
     this.fieldAttributes.forEach(({ location }) => gl.disableVertexAttribArray(location));
 
+    this.blur(this.scene, this.blurA, true);
+    this.blur(this.blurA, this.blurB, false);
+    this.blur(this.blurB, this.blurC, true);
+    this.blur(this.blurC, this.blurD, false);
+
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.scene.texture);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.blurB.texture);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.blurD.texture);
+
     this.pass(this.compProg, null, (u) => {
       if (u.u_scene) gl.uniform1i(u.u_scene, 0);
+      if (u.u_bloom) gl.uniform1i(u.u_bloom, 1);
+      if (u.u_glow) gl.uniform1i(u.u_glow, 2);
     });
   }
 
   dispose() {
     const gl = this.gl;
-    [this.scene].forEach((t) => {
+    [this.scene, this.blurA, this.blurB, this.blurC, this.blurD].forEach((t) => {
       if (!t) return;
       gl.deleteTexture(t.texture);
       gl.deleteFramebuffer(t.framebuffer);
     });
     gl.deleteBuffer(this.buffer);
     gl.deleteBuffer(this.fieldBuffer);
-    [this.fieldProg, this.compProg].forEach(({ program }) => gl.deleteProgram(program));
+    [this.fieldProg, this.blurProg, this.compProg].forEach(({ program }) => gl.deleteProgram(program));
   }
 }
