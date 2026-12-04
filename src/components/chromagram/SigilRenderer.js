@@ -35,7 +35,7 @@ export default class SigilRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_time", "u_duration"]);
+    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_phase"]);
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
     this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
 
@@ -111,10 +111,13 @@ export default class SigilRenderer {
 
   render(time, duration = 8) {
     const gl = this.gl;
+    const span = duration > 0 ? duration : 1;
+    // Normalised 0..2π phase: the last frame and the looped first frame
+    // evaluate the identical shader state, so the wrap has no seam.
+    const phase = ((((time % span) + span) % span) / span) * Math.PI * 2;
 
     this.pass(this.sceneProg, this.scene, (u) => {
-      if (u.u_time) gl.uniform1f(u.u_time, time);
-      if (u.u_duration) gl.uniform1f(u.u_duration, duration);
+      if (u.u_phase) gl.uniform1f(u.u_phase, phase);
     });
 
     this.blur(this.scene, this.blurA, true);

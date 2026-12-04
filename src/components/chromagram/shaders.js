@@ -11,8 +11,7 @@ export const SCENE_FRAG = `
 precision highp float;
 
 varying vec2 v_uv;
-uniform float u_time;
-uniform float u_duration;
+uniform float u_phase;
 
 #define TAU 6.283185307
 
@@ -69,7 +68,7 @@ void dust(inout vec4 ink, vec2 p, float layer, float phase) {
 void main() {
   // Every moving term is periodic over the chosen clip length, including
   // the particle drift and breathing, so preview loops and exports agree.
-  float phase = TAU * u_time / max(u_duration, 0.1);
+  float phase = u_phase;
   float breath = 0.5 - 0.5 * cos(phase);
   vec2 p = (v_uv - 0.5) * 2.0;
   p -= vec2(sin(phase), cos(phase)) * 0.012;

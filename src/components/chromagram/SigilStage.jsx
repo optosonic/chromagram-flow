@@ -58,7 +58,8 @@ const SigilStage = forwardRef(function SigilStage(
         state.time += delta;
         if (state.time >= state.duration) {
           if (state.loop) {
-            state.time = state.time % state.duration;
+            state.time -= state.duration;
+            if (state.time < 0) state.time = 0;
           } else {
             state.time = state.duration;
             if (!state.ended) {
