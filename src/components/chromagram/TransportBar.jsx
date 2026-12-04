@@ -1,7 +1,7 @@
 import { Pause, Play, Repeat, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const DURATIONS = [4, 6, 8, 12];
+const DURATIONS = [4, 6, 8, 12, 30];
 
 const format = (value) => {
   const safe = Number.isFinite(value) ? Math.max(value, 0) : 0;

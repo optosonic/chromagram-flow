@@ -25,7 +25,7 @@ function IntroStudio() {
   const endRef = useRef(null);
   const [playing, setPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
-  const [duration, setDuration] = useState(8);
+  const [duration, setDuration] = useState(30);
   const [time, setTime] = useState(0);
   const [wide, setWide] = useState(false);
   const [recording, setRecording] = useState(false);
