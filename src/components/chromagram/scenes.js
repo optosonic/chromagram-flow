@@ -1,18 +1,25 @@
 import { SCENE_FRAG } from "@/components/chromagram/shaders";
 import { RING_SCENE_FRAG } from "@/components/chromagram/ring-shaders";
+import { SLAT_SCENE_FRAG } from "@/components/chromagram/slat-shaders";
 
 export const SCENES = [
   {
     id: "sigil",
     label: "Intro sigil",
     fragment: SCENE_FRAG,
-    background: [5 / 255, 1 / 255, 1 / 255],
+    background: [0, 0, 0],
   },
   {
     id: "ring",
     label: "Fluid ring",
     fragment: RING_SCENE_FRAG,
-    background: [8 / 255, 17 / 255, 28 / 255],
+    background: [0, 0, 0],
+  },
+  {
+    id: "slats",
+    label: "Angular sweep",
+    fragment: SLAT_SCENE_FRAG,
+    background: [0, 0, 0],
   },
 ];
 
