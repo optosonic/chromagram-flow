@@ -104,8 +104,7 @@ void main() {
   vec3 pearl = vec3(1.0);
 
   dust(ink, dp, 0.0, phase);
-  paint(ink, glow(d, 0.0, 0.080) * (0.055 + 0.025 * breath), pigment(5.0));
-  paint(ink, glow(d, 0.0, 0.005) * (0.30 + 0.10 * breath), pearl);
+  paint(ink, glow(d, 0.0, 0.0035) * (0.30 + 0.10 * breath), pearl);
 
   // Long fluid ribbon tails, each built from a soft body and fine strands.
   // Unequal curvature and broken arcs replace the rigid spoke-and-ring grid.
