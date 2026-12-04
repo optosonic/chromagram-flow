@@ -1,7 +1,4 @@
-import { BLUR_FRAG, COMPOSITE_FRAG, VERT } from "@/components/chromagram/shaders";
-import { FIELD_VERT, FIELD_FRAG } from "@/components/chromagram/field-shaders";
-import { buildSigilGeometry } from "@/components/chromagram/sigil-geometry";
-import FlowParticles from "@/components/chromagram/FlowParticles";
+import { BLUR_FRAG, COMPOSITE_FRAG, SCENE_FRAG, VERT } from "@/components/chromagram/shaders";
 
 export const EXPORT_SIZE = 1706;
 
@@ -38,23 +35,13 @@ export default class SigilRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-    this.fieldProg = this.build(FIELD_VERT, FIELD_FRAG, ["u_phase", "u_resolution"]);
-    const geometry = buildSigilGeometry();
-    this.fieldCount = geometry.length / 11;
-    this.fieldBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.fieldBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, geometry, gl.STATIC_DRAW);
-    this.fieldAttributes = [
-      ["a_pos", 2, 0], ["a_normal", 2, 2], ["a_side", 1, 4],
-      ["a_width", 1, 5], ["a_color", 3, 6], ["a_seed", 1, 9], ["a_along", 1, 10],
-    ].map(([name, count, offset]) => ({ location: gl.getAttribLocation(this.fieldProg.program, name), count, offset }));
+    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_phase"]);
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
     this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
-    this.flow = new FlowParticles(gl, this.build.bind(this));
 
     this.scene = this.target(EXPORT_SIZE);
-    const near = Math.round(EXPORT_SIZE / 2);
-    const far = Math.round(EXPORT_SIZE / 8);
+    const near = Math.round(EXPORT_SIZE / 4);
+    const far = Math.round(EXPORT_SIZE / 16);
     this.blurA = this.target(near);
     this.blurB = this.target(near);
     this.blurC = this.target(far);
@@ -116,7 +103,7 @@ export default class SigilRenderer {
     this.pass(this.blurProg, to, (u) => {
       if (u.u_tex) gl.uniform1i(u.u_tex, 0);
       if (u.u_step) {
-        const step = 1.6 / to.size;
+        const step = 1.7 / to.size;
         gl.uniform2f(u.u_step, horizontal ? step : 0, horizontal ? 0 : step);
       }
     });
@@ -129,25 +116,9 @@ export default class SigilRenderer {
     // evaluate the identical shader state, so the wrap has no seam.
     const phase = ((((time % span) + span) % span) / span) * Math.PI * 2;
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer);
-    gl.viewport(0, 0, this.size, this.size);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(this.fieldProg.program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.fieldBuffer);
-    this.fieldAttributes.forEach(({ location, count, offset }) => {
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, count, gl.FLOAT, false, 44, offset * 4);
+    this.pass(this.sceneProg, this.scene, (u) => {
+      if (u.u_phase) gl.uniform1f(u.u_phase, phase);
     });
-    gl.uniform1f(this.fieldProg.uniforms.u_phase, phase);
-    gl.uniform1f(this.fieldProg.uniforms.u_resolution, this.size);
-    gl.enable(gl.BLEND);
-    // Coverage is premultiplied; source-over prevents overlapping reds bleaching white.
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawArrays(gl.TRIANGLES, 0, this.fieldCount);
-    this.fieldAttributes.forEach(({ location }) => gl.disableVertexAttribArray(location));
-    this.flow.render(phase, this.size);
-    gl.disable(gl.BLEND);
 
     this.blur(this.scene, this.blurA, true);
     this.blur(this.blurA, this.blurB, false);
@@ -175,9 +146,7 @@ export default class SigilRenderer {
       gl.deleteTexture(t.texture);
       gl.deleteFramebuffer(t.framebuffer);
     });
-    this.flow.dispose();
     gl.deleteBuffer(this.buffer);
-    gl.deleteBuffer(this.fieldBuffer);
-    [this.fieldProg, this.blurProg, this.compProg].forEach(({ program }) => gl.deleteProgram(program));
+    [this.sceneProg, this.blurProg, this.compProg].forEach(({ program }) => gl.deleteProgram(program));
   }
 }
