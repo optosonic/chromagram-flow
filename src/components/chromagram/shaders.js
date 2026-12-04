@@ -18,15 +18,13 @@ uniform float u_duration;
 
 float hash11(float n) { return fract(sin(n * 127.1) * 43758.5453123); }
 
-// Colors sampled from the reference, assigned to layers rather than brightness.
+// Ring palette sampled from the reference: maroon through deep and bright red to white.
 vec3 pigment(float seed) {
   float x = hash11(seed + 17.2);
-  if (x < 0.18) return vec3(61.0, 6.0, 3.0) / 255.0;
-  if (x < 0.46) return vec3(119.0, 23.0, 14.0) / 255.0;
-  if (x < 0.67) return vec3(200.0, 56.0, 30.0) / 255.0;
-  if (x < 0.80) return vec3(232.0, 75.0, 39.0) / 255.0;
-  if (x < 0.88) return vec3(246.0, 198.0, 147.0) / 255.0;
-  if (x < 0.95) return vec3(251.0, 230.0, 194.0) / 255.0;
+  if (x < 0.34) return vec3(58.0, 3.0, 3.0) / 255.0;
+  if (x < 0.66) return vec3(139.0, 0.0, 0.0) / 255.0;
+  if (x < 0.85) return vec3(200.0, 22.0, 12.0) / 255.0;
+  if (x < 0.94) return vec3(255.0, 46.0, 28.0) / 255.0;
   return vec3(1.0);
 }
 
@@ -85,7 +83,7 @@ void main() {
   float d = length(q);
   float a = atan(q.y, q.x);
   vec4 ink = vec4(0.0);
-  vec3 pearl = vec3(251.0, 230.0, 194.0) / 255.0;
+  vec3 pearl = vec3(1.0);
 
   dust(ink, p, 0.0, phase);
   paint(ink, glow(d, 0.0, 0.080) * (0.055 + 0.025 * breath), pigment(5.0));
@@ -106,7 +104,7 @@ void main() {
             + 0.080 * sin(a * 2.0 + ph + 0.45 * sin(phase))
             + 0.025 * sin(a * 5.0 - ph + 0.30 * cos(phase));
     vec3 color = pigment(fi + 24.0);
-    if (i == 3) color = vec3(246.0, 198.0, 147.0) / 255.0;
+    if (i == 3) color = vec3(255.0, 90.0, 70.0) / 255.0;
     if (i == 7) color = pearl;
     float width = 0.010 + 0.006 * (0.5 + 0.5 * sin(a + ph));
     paint(ink, glow(d, r, width) * tail * 0.065, color);
@@ -179,7 +177,7 @@ void main() {
   vec4 far = texture2D(u_glow, v_uv);
   vec4 diffusion = near * 1.60 + far * 0.90;
 
-  vec3 background = vec3(16.0, 22.0, 42.0) / 255.0;
+  vec3 background = vec3(5.0, 1.0, 1.0) / 255.0;
   vec3 c = background * (1.0 - clamp(diffusion.a, 0.0, 1.0)) + diffusion.rgb;
   c = c * (1.0 - base.a) + base.rgb;
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
