@@ -1,3 +1,9 @@
+import { REFERENCE_BANDS } from "@/components/chromagram/reference-palette";
+
+const PALETTE_GLSL = REFERENCE_BANDS.map((color, index) =>
+  `if (index < ${(index + 1).toFixed(1)}) return vec3(${color.map((channel) => channel.toFixed(8)).join(", ")});`
+).join("\n  ");
+
 export const VERT = `
 attribute vec2 a_pos;
 varying vec2 v_uv;
@@ -17,14 +23,14 @@ uniform float u_phase;
 
 float hash11(float n) { return fract(sin(n * 127.1) * 43758.5453123); }
 
-// Ring palette sampled from the reference: maroon through deep and bright red to white.
-vec3 pigment(float seed) {
-  float x = hash11(seed + 17.2);
-  if (x < 0.34) return vec3(58.0, 3.0, 3.0) / 255.0;
-  if (x < 0.66) return vec3(139.0, 0.0, 0.0) / 255.0;
-  if (x < 0.85) return vec3(200.0, 22.0, 12.0) / 255.0;
-  if (x < 0.94) return vec3(255.0, 46.0, 28.0) / 255.0;
+// Use the current sampled palette without changing the restored fluid motion.
+vec3 referenceColor(float index) {
+  ${PALETTE_GLSL}
   return vec3(1.0);
+}
+
+vec3 pigment(float seed) {
+  return referenceColor(floor(hash11(seed + 17.2) * 12.0));
 }
 
 void paint(inout vec4 ink, float energy, vec3 color) {
@@ -102,9 +108,7 @@ void main() {
     float r = 0.22 + fi * 0.072
             + 0.080 * sin(a * 2.0 + ph + 0.45 * sin(phase))
             + 0.025 * sin(a * 5.0 - ph + 0.30 * cos(phase));
-    vec3 color = pigment(fi + 24.0);
-    if (i == 3) color = vec3(255.0, 90.0, 70.0) / 255.0;
-    if (i == 7) color = pearl;
+    vec3 color = referenceColor(fi);
     float width = 0.010 + 0.006 * (0.5 + 0.5 * sin(a + ph));
     paint(ink, glow(d, r, width) * tail * 0.065, color);
     for (int j = 0; j < 4; j++) {
