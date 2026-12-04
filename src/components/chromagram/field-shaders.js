@@ -6,7 +6,6 @@ attribute float a_side;
 attribute float a_width;
 attribute vec3 a_color;
 attribute float a_seed;
-attribute float a_along;
 uniform float u_phase;
 uniform float u_resolution;
 varying vec3 v_color;
@@ -25,8 +24,8 @@ void main() {
   gl_Position = vec4(p, 0.0, 1.0);
   v_edge = a_side * edge;
   v_width = width;
-  float activity = 0.94 + 0.06 * cos(u_phase - a_along * 6.283185 + a_seed);
-  v_color = a_color * activity;
+  // Preserve the sampled stroke colors throughout the animation.
+  v_color = a_color;
 }
 `;
 

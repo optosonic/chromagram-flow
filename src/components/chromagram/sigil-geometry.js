@@ -1,9 +1,7 @@
+import { REFERENCE_BANDS, SIGIL_COLORS } from "@/components/chromagram/reference-palette";
+
 const TAU = Math.PI * 2;
-const WHITE = [1, 1, 1];
-const PEACH = [246 / 255, 198 / 255, 147 / 255];
-const MAROON = [58 / 255, 3 / 255, 3 / 255];
-const DEEP_RED = [139 / 255, 0, 0];
-const BRIGHT_RED = [1, 46 / 255, 28 / 255];
+const { white: WHITE, cream: PEACH, deepRed: DEEP_RED, brightRed: BRIGHT_RED } = SIGIL_COLORS;
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 // Each stroke is a strip of triangles, not a full-screen distance-field loop.
@@ -34,7 +32,7 @@ export function buildSigilGeometry() {
     const points = Array.from({ length: count + 1 }, (_, i) => {
       const a = i / count * TAU;
       const r = radius + warp * (0.65 * Math.sin(a * 3 + seed) + 0.35 * Math.cos(a * 7 - seed));
-      return [Math.cos(a) * r, Math.sin(a) * r, 0.87 + 0.13 * Math.cos(a * 2 + seed)];
+      return [Math.cos(a) * r, Math.sin(a) * r];
     });
     stroke(points, width, color, energy, seed, true);
   }
@@ -42,32 +40,24 @@ export function buildSigilGeometry() {
     const c = Math.cos(angle), s = Math.sin(angle);
     stroke([[c * from, s * from], [c * to, s * to]], width, color, energy, seed);
   }
-  // Fixed concentric colour order from the user's ring reference.
-  // Whites are distinct bands, never the bright end of an amber gradient.
+  // Keep every radius and stroke width; only replace the band colors.
+  // Repeat the reference's twelve-band color sequence from the center outward.
   const rings = [
-    [0.018, 0.7, MAROON, 1], [0.033, 0.7, DEEP_RED, 1],
-    [0.050, 0.9, BRIGHT_RED, 1], [0.068, 0.65, DEEP_RED, 1],
-    [0.085, 0.85, WHITE, 0.85], [0.103, 0.8, MAROON, 1],
-    [0.122, 0.75, DEEP_RED, 1], [0.140, 1.0, BRIGHT_RED, 1],
-    [0.158, 0.75, DEEP_RED, 1], [0.178, 0.95, WHITE, 0.85],
-    [0.197, 0.8, MAROON, 1], [0.216, 0.9, DEEP_RED, 1],
-    [0.231, 1.2, BRIGHT_RED, 1], [0.247, 2.4, WHITE, 0.95],
-    [0.264, 0.9, MAROON, 1], [0.281, 0.65, DEEP_RED, 0.8],
-    [0.433, 0.9, MAROON, 1], [0.453, 1.2, DEEP_RED, 1],
-    [0.470, 0.8, WHITE, 0.65], [0.485, 1.7, BRIGHT_RED, 1],
-    [0.502, 1.0, DEEP_RED, 1], [0.518, 1.1, MAROON, 1],
-    [0.536, 1.3, WHITE, 0.8], [0.550, 0.8, MAROON, 1],
-    [0.566, 1.6, BRIGHT_RED, 1], [0.580, 0.95, DEEP_RED, 1],
-    [0.598, 1.1, MAROON, 1], [0.615, 0.8, DEEP_RED, 1],
-    [0.634, 1.3, BRIGHT_RED, 1], [0.649, 2.5, WHITE, 0.95],
-    [0.665, 0.9, MAROON, 1], [0.681, 1.6, DEEP_RED, 1],
-    [0.701, 1.8, BRIGHT_RED, 1], [0.731, 0.95, DEEP_RED, 1],
-    [0.763, 2.3, WHITE, 0.85], [0.780, 0.9, MAROON, 1],
-    [0.813, 1.0, DEEP_RED, 1], [0.837, 0.75, MAROON, 1],
+    [0.018, 0.7], [0.033, 0.7], [0.050, 0.9], [0.068, 0.65],
+    [0.085, 0.85], [0.103, 0.8], [0.122, 0.75], [0.140, 1.0],
+    [0.158, 0.75], [0.178, 0.95], [0.197, 0.8], [0.216, 0.9],
+    [0.231, 1.2], [0.247, 2.4], [0.264, 0.9], [0.281, 0.65],
+    [0.433, 0.9], [0.453, 1.2], [0.470, 0.8], [0.485, 1.7],
+    [0.502, 1.0], [0.518, 1.1], [0.536, 1.3], [0.550, 0.8],
+    [0.566, 1.6], [0.580, 0.95], [0.598, 1.1], [0.615, 0.8],
+    [0.634, 1.3], [0.649, 2.5], [0.665, 0.9], [0.681, 1.6],
+    [0.701, 1.8], [0.731, 0.95], [0.763, 2.3], [0.780, 0.9],
+    [0.813, 1.0], [0.837, 0.75],
   ];
-  rings.forEach(([r, width, color, energy], i) => {
-    ring(r, width, color, energy, i + 3, r < 0.28 ? 0.0004 : 0.0013);
-    if (r > 0.43) ring(r + 0.006, 0.35, color, energy * 0.24, i + 3);
+  rings.forEach(([r, width], i) => {
+    const color = REFERENCE_BANDS[i % REFERENCE_BANDS.length];
+    ring(r, width, color, 1, i + 3, r < 0.28 ? 0.0004 : 0.0013);
+    if (r > 0.43) ring(r + 0.006, 0.35, color, 0.24, i + 3);
   });
 
   // Fine, interwoven circuit paths occupy the annulus, not floating dust.
