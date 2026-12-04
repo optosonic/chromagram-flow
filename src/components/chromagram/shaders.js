@@ -38,6 +38,7 @@ vec3 pigment(float seed) {
 
 // Dots cycle evenly through every supplied hue.
 vec3 speckColor(float seed) {
+  float index = floor(hash11(seed) * ${SPECK_BANDS.length.toFixed(1)});
   ${SPECK_GLSL}
   return vec3(1.0);
 }
