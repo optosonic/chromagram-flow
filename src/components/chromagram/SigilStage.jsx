@@ -25,7 +25,7 @@ const SigilStage = forwardRef(function SigilStage(
         const next = Math.min(Math.max(value, 0), clock.current.duration);
         clock.current.time = next;
         clock.current.ended = false;
-        if (rendererRef.current) rendererRef.current.render(next);
+        if (rendererRef.current) rendererRef.current.render(next, clock.current.duration);
       },
       snapshot: () => (canvasRef.current ? canvasRef.current.toDataURL("image/png") : null),
     }),
@@ -44,7 +44,7 @@ const SigilStage = forwardRef(function SigilStage(
       return undefined;
     }
     rendererRef.current = renderer;
-    renderer.render(clock.current.time);
+    renderer.render(clock.current.time, clock.current.duration);
 
     let frame = 0;
     let last = performance.now();
@@ -69,7 +69,7 @@ const SigilStage = forwardRef(function SigilStage(
         }
       }
 
-      renderer.render(state.time);
+      renderer.render(state.time, state.duration);
 
       if (now - state.lastReport > 70) {
         state.lastReport = now;

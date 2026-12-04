@@ -35,7 +35,7 @@ export default class SigilRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_time"]);
+    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_time", "u_duration"]);
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
     this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
 
@@ -109,11 +109,12 @@ export default class SigilRenderer {
     });
   }
 
-  render(time) {
+  render(time, duration = 8) {
     const gl = this.gl;
 
     this.pass(this.sceneProg, this.scene, (u) => {
       if (u.u_time) gl.uniform1f(u.u_time, time);
+      if (u.u_duration) gl.uniform1f(u.u_duration, duration);
     });
 
     this.blur(this.scene, this.blurA, true);
