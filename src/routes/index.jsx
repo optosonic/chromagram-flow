@@ -1,27 +1,183 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import SigilStage from "@/components/chromagram/SigilStage";
+import StageShell from "@/components/chromagram/StageShell";
+import TransportBar from "@/components/chromagram/TransportBar";
+import StageActions from "@/components/chromagram/StageActions";
+import { EXPORT_SIZE } from "@/components/chromagram/SigilRenderer";
+import { recordingSupported, startCanvasRecording } from "@/components/chromagram/recorder";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Base44 App" }] }),
-  component: HomePage,
+  head: () => ({
+    meta: [
+      { title: "Chromagram · Intro Sigil" },
+      {
+        name: "description",
+        content: "A 1706 × 1706, 60 fps intro animation for the Chromagram Auditorium.",
+      },
+    ],
+  }),
+  component: IntroStudio,
 });
 
-function HomePage() {
+function IntroStudio() {
+  const stageRef = useRef(null);
+  const endRef = useRef(null);
+  const [playing, setPlaying] = useState(true);
+  const [loop, setLoop] = useState(true);
+  const [duration, setDuration] = useState(8);
+  const [time, setTime] = useState(0);
+  const [wide, setWide] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [video, setVideo] = useState(null);
+  const [canRecord, setCanRecord] = useState(false);
+
+  useEffect(() => {
+    setCanRecord(recordingSupported());
+  }, []);
+
+  const handleEnded = useCallback(() => {
+    setPlaying(false);
+    if (endRef.current) {
+      const resolve = endRef.current;
+      endRef.current = null;
+      resolve();
+    }
+  }, []);
+
+  const handleToggle = () => {
+    if (!playing && time >= duration - 0.03) {
+      stageRef.current?.seek(0);
+      setTime(0);
+    }
+    setPlaying((value) => !value);
+  };
+
+  const handleRestart = () => {
+    stageRef.current?.seek(0);
+    setTime(0);
+    setPlaying(true);
+  };
+
+  const handleSeek = (value) => {
+    stageRef.current?.seek(value);
+    setTime(value);
+  };
+
+  const handleDuration = (value) => {
+    setDuration(value);
+    const next = Math.min(time, value);
+    stageRef.current?.seek(next);
+    setTime(next);
+  };
+
+  const handleRecord = async () => {
+    const stage = stageRef.current;
+    if (!stage || recording) return;
+    const canvas = stage.canvas();
+    if (!canvas) return;
+
+    setVideo(null);
+    setLoop(false);
+    setPlaying(false);
+    stage.seek(0);
+    setTime(0);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+
+    const capture = startCanvasRecording(canvas);
+    setRecording(true);
+    setPlaying(true);
+    await new Promise((resolve) => {
+      endRef.current = resolve;
+    });
+    const blob = await capture.stop();
+    setRecording(false);
+    setVideo({
+      url: URL.createObjectURL(blob),
+      filename: `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-60fps.${capture.extension}`,
+      size: `${(blob.size / 1048576).toFixed(1)} MB`,
+    });
+  };
+
+  const handleStill = () => {
+    const data = stageRef.current?.snapshot();
+    if (!data) return;
+    const frame = String(Math.floor(time * 60)).padStart(3, "0");
+    const link = document.createElement("a");
+    link.href = data;
+    link.download = `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-frame-${frame}.png`;
+    link.click();
+  };
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="flex max-w-sm flex-col items-center text-center">
-        <div aria-hidden="true" className="mb-8 w-40 space-y-2.5 rounded-xl border bg-card p-4 shadow-sm">
-          <div className="h-2 w-12 rounded-full bg-foreground/80" />
-          <div className="h-2 w-full rounded-full bg-muted" />
-          <div className="h-2 w-3/4 rounded-full bg-muted" />
-          <div className="grid grid-cols-3 gap-2 pt-1.5">
-            <div className="h-8 rounded-md bg-muted" />
-            <div className="h-8 rounded-md bg-muted" />
-            <div className="h-8 rounded-md bg-muted" />
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-black text-white">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(255,94,58,0.10),transparent_62%)]" />
+
+      <header className="relative z-10 flex items-center justify-between px-5 py-5 md:px-9">
+        <div className="flex items-center gap-3">
+          <span className="h-2 w-2 rounded-full bg-[#ff5e3a] shadow-[0_0_14px_#ff5e3a]" />
+          <div>
+            <p className="font-display text-xl leading-none tracking-[0.01em]">Chromagram</p>
+            <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.34em] text-white/35">
+              Intro sigil · 01
+            </p>
           </div>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your app will appear here</h1>
-        <p className="mt-2 text-balance text-sm text-muted-foreground">Describe what you want to build, and this page becomes it.</p>
-      </div>
-    </main>
+        <div className="text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.26em] text-white/30">
+          <p>1706 × 1706</p>
+          <p className="text-white/20">60 fps · square master</p>
+        </div>
+      </header>
+
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-4 py-2">
+        <StageShell wide={wide}>
+          <SigilStage
+            ref={stageRef}
+            playing={playing}
+            loop={loop}
+            duration={duration}
+            onTime={setTime}
+            onEnded={handleEnded}
+            className={wide ? "block h-full w-full" : undefined}
+            style={wide ? undefined : { width: "min(58vh, 86vw)", height: "min(58vh, 86vw)" }}
+          />
+        </StageShell>
+        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/25">
+          {wide
+            ? "9840 × 1706 composite · square centred"
+            : recording
+              ? "capturing in real time at 60 fps"
+              : "live render · resolution independent"}
+        </p>
+      </main>
+
+      <footer className="relative z-10 border-t border-white/10 bg-black/70 px-4 py-4 backdrop-blur md:px-9">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4">
+          <TransportBar
+            playing={playing}
+            locked={recording}
+            time={time}
+            duration={duration}
+            loop={loop}
+            onToggle={handleToggle}
+            onRestart={handleRestart}
+            onSeek={handleSeek}
+            onDuration={handleDuration}
+            onLoop={() => setLoop((value) => !value)}
+          />
+          <StageActions
+            wide={wide}
+            onWide={() => setWide((value) => !value)}
+            onRecord={handleRecord}
+            onStill={handleStill}
+            recording={recording}
+            video={video}
+            canRecord={canRecord}
+          />
+        </div>
+      </footer>
+    </div>
   );
 }
