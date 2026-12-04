@@ -44,21 +44,32 @@ float glow(float d, float r, float w) {
   return exp(-x * x);
 }
 
-// Three independently drifting depth planes. A local cell lookup avoids
-// evaluating every individual particle for every pixel of the export.
+// Three depth planes of dust. Every dot carries its own heading, speed and
+// orbit phase, so the field never slides or turns as one block. A local cell
+// lookup avoids evaluating every particle for every pixel of the export.
 void dust(inout vec4 ink, vec2 p, float layer, float phase) {
   float depth = layer * 0.5;
-  float angle = 0.12 * sin(phase + layer * 1.7) + length(p) * 0.35;
+  float angle = 0.35 + layer * 0.7 + length(p) * 0.35;
   float c = cos(angle);
   float s = sin(angle);
   vec2 field = mat2(c, -s, s, c) * p * (26.0 - layer * 6.0);
-  field += vec2(0.25 * sin(phase), 0.22 * cos(phase)) * (1.0 + layer * 0.6);
   vec2 cell = floor(field);
   float seed = dot(cell, vec2(37.1, 91.7)) + layer * 89.0;
+
+  // Per-dot random motion: no two dots share a path or a direction.
+  float heading = hash11(seed + 3.0) * TAU;
+  vec2 dir = vec2(cos(heading), sin(heading));
+  vec2 across = vec2(-dir.y, dir.x);
+  float speed = 0.4 + 0.6 * hash11(seed + 13.0);
+  float orbit = hash11(seed + 23.0) * TAU;
+  float wobble = hash11(seed + 29.0) * TAU;
+
   vec2 center = 0.25 + 0.5 * vec2(hash11(seed + 7.0), hash11(seed + 11.0));
-  vec2 delta = fract(field) - center;
-  vec2 tangent = normalize(vec2(-p.y, p.x) + vec2(0.001, 0.002));
-  vec2 local = vec2(dot(delta, tangent), dot(delta, vec2(-tangent.y, tangent.x)));
+  vec2 pos = center
+    + dir * (0.11 * speed * sin(phase + orbit))
+    + across * (0.07 * speed * sin(phase * 2.0 + wobble));
+  vec2 delta = fract(field) - pos;
+  vec2 local = vec2(dot(delta, dir), dot(delta, across));
   float size = 0.024 + 0.025 * depth + 0.018 * hash11(seed + 19.0);
   float point = exp(-dot(local, local) / (size * size));
   float trail = exp(-pow((local.x + 0.055) / (size * 2.5), 2.0)
@@ -77,6 +88,8 @@ void main() {
   float phase = u_phase;
   float breath = 0.5 - 0.5 * cos(phase);
   vec2 p = (v_uv - 0.5) * 2.0;
+  // Dots keep their own steady frame; only the ribbons follow the global sway.
+  vec2 dp = p;
   p -= vec2(sin(phase), cos(phase)) * 0.012;
   p /= 0.95 + breath * 0.065;
   float rotation = 0.06 * sin(phase);
@@ -90,7 +103,7 @@ void main() {
   vec4 ink = vec4(0.0);
   vec3 pearl = vec3(1.0);
 
-  dust(ink, p, 0.0, phase);
+  dust(ink, dp, 0.0, phase);
   paint(ink, glow(d, 0.0, 0.080) * (0.055 + 0.025 * breath), pigment(5.0));
   paint(ink, glow(d, 0.0, 0.005) * (0.30 + 0.10 * breath), pearl);
 
@@ -133,8 +146,8 @@ void main() {
     paint(ink, glow(d, radius, 0.0025) * envelope * 0.050, pearl);
   }
 
-  dust(ink, p, 1.0, phase);
-  dust(ink, p, 2.0, phase);
+  dust(ink, dp, 1.0, phase);
+  dust(ink, dp, 2.0, phase);
   ink *= (0.90 + breath * 0.10) * (1.0 - smoothstep(0.92, 1.17, length(p)));
   gl_FragColor = ink;
 }
