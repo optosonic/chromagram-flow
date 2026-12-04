@@ -1,16 +1,13 @@
 // Stroke-center samples from the supplied radial chromagram, inside to outside.
-// Converted from the screenshot's embedded display profile to canvas sRGB,
-// then sunk slightly so the reds sit closer to the dark reference.
-const DARKEN = 0.84;
+// The terracotta is used exactly as supplied and never darkened, so it cannot
+// drift towards the neighbouring university's deeper red.
+const TERRACOTTA = "cb4b32";
 const WHITE_INDEX = 7;
 
 export const REFERENCE_BANDS = [
-  "b81700", "ffd4a3", "820800", "860800", "ff5618", "ff581b",
-  "820800", "ffffff", "8a0900", "ffcf9c", "930b00", "b41501",
-].map((hex, index) => [0, 2, 4].map((offset) => {
-  const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-  return index === WHITE_INDEX ? value : value * DARKEN;
-}));
+  TERRACOTTA, "ffd4a3", TERRACOTTA, TERRACOTTA, "ff5618", "ff581b",
+  TERRACOTTA, "ffffff", TERRACOTTA, "ffcf9c", TERRACOTTA, TERRACOTTA,
+].map((hex) => [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255));
 
 export const SIGIL_COLORS = {
   white: REFERENCE_BANDS[WHITE_INDEX],
