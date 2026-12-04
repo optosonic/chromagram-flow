@@ -21,6 +21,8 @@ precision highp float;
 
 varying vec2 v_uv;
 uniform float u_phase;
+uniform float u_aspect;
+uniform float u_wide;
 
 #define TAU 6.283185307
 
@@ -92,12 +94,43 @@ void dust(inout vec4 ink, vec2 p, float layer, float phase) {
   paint(ink, (point + trail + haze) * visible * (0.32 + layer * 0.22), speckColor(seed + 240.0));
 }
 
+// A handful of dots drift out past the square edge. They gather around the
+// horizontal axis and thin out as they travel, so the frame never reads as a
+// hard-edged square when it is projected.
+void bleed(inout vec4 ink, vec2 p, float phase) {
+  if (u_wide < 0.5) return;
+  float ax = abs(p.x);
+  if (ax < 0.90) return;
+
+  float band = 1.0 - smoothstep(0.20, 0.62, abs(p.y));
+  vec2 field = vec2(p.x * 6.0, p.y * 10.0);
+  vec2 cell = floor(field);
+  float seed = dot(cell, vec2(53.3, 71.9)) + 401.0;
+
+  float heading = hash11(seed + 3.0) * TAU;
+  vec2 dir = vec2(cos(heading), sin(heading) * 0.45);
+  float speed = 0.5 + 0.5 * hash11(seed + 13.0);
+  float orbit = hash11(seed + 23.0) * TAU;
+  vec2 center = vec2(0.5, 0.5 + (hash11(seed + 7.0) - 0.5) * 0.6);
+  vec2 pos = center + dir * (0.24 * speed * sin(phase + orbit));
+
+  vec2 delta = fract(field) - pos;
+  float size = 0.055 + 0.030 * hash11(seed + 19.0);
+  float point = exp(-dot(delta, delta) / (size * size));
+  float shimmer = 0.70 + 0.30 * sin(phase + hash11(seed + 31.0) * TAU);
+  float visible = step(0.82, hash11(seed + 2.0)) * shimmer;
+  float reach = 1.0 - smoothstep(1.30, 1.95, ax);
+  paint(ink, point * visible * band * reach * 0.85, speckColor(seed + 640.0));
+}
+
 void main() {
   // Every moving term is periodic over the chosen clip length, including
   // the particle drift and breathing, so preview loops and exports agree.
   float phase = u_phase;
   float breath = 0.5 - 0.5 * cos(phase);
-  vec2 p = (v_uv - 0.5) * 2.0;
+  // The square keeps its exact framing; a wide canvas only extends the field
+  // outwards along the horizontal axis.
+  vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
   // Dots keep their own steady frame; only the ribbons follow the global sway.
   vec2 dp = p;
   p -= vec2(sin(phase), cos(phase)) * 0.012;
@@ -158,6 +191,7 @@ void main() {
   dust(ink, dp, 1.0, phase);
   dust(ink, dp, 2.0, phase);
   ink *= (0.90 + breath * 0.10) * (1.0 - smoothstep(0.92, 1.17, length(p)));
+  bleed(ink, p, phase);
   gl_FragColor = ink;
 }
 `;
@@ -189,10 +223,11 @@ varying vec2 v_uv;
 uniform sampler2D u_scene;
 uniform sampler2D u_bloom;
 uniform sampler2D u_glow;
+uniform vec2 u_texel;
 
 void main() {
   // Small optical defocus plus wider colored diffusion, with no amber tone map.
-  vec2 px = vec2(2.2 / 1706.0);
+  vec2 px = u_texel;
   vec4 base = texture2D(u_scene, v_uv) * 0.40;
   base += texture2D(u_scene, v_uv + vec2(px.x, 0.0)) * 0.15;
   base += texture2D(u_scene, v_uv - vec2(px.x, 0.0)) * 0.15;

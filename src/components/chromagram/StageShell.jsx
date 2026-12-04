@@ -5,9 +5,9 @@ export default function StageShell({ wide, children }) {
   return (
     <div
       className="flex w-full max-w-[1180px] items-center justify-center border border-white/10 bg-black"
-      style={{ aspectRatio: "9840 / 1706" }}
+      style={{ aspectRatio: "3412 / 1706" }}
     >
-      <div className="aspect-square h-full">{children}</div>
+      <div className="h-full w-full">{children}</div>
     </div>
   );
 }

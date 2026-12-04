@@ -1,6 +1,8 @@
 import { BLUR_FRAG, COMPOSITE_FRAG, SCENE_FRAG, VERT } from "@/components/chromagram/shaders";
 
 export const EXPORT_SIZE = 1706;
+// The wide master is the square master plus one square of bleed on each side.
+export const WIDE_WIDTH = EXPORT_SIZE * 2;
 
 function compile(gl, type, source) {
   const shader = gl.createShader(type);
@@ -15,7 +17,7 @@ function compile(gl, type, source) {
 }
 
 export default class SigilRenderer {
-  constructor(canvas) {
+  constructor(canvas, wide = false) {
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
@@ -27,25 +29,27 @@ export default class SigilRenderer {
 
     this.gl = gl;
     this.canvas = canvas;
-    this.size = EXPORT_SIZE;
-    canvas.width = EXPORT_SIZE;
-    canvas.height = EXPORT_SIZE;
+    this.wide = wide;
+    this.width = wide ? WIDE_WIDTH : EXPORT_SIZE;
+    this.height = EXPORT_SIZE;
+    canvas.width = this.width;
+    canvas.height = this.height;
 
     this.buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_phase"]);
+    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_phase", "u_aspect", "u_wide"]);
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
-    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
+    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow", "u_texel"]);
 
-    this.scene = this.target(EXPORT_SIZE);
-    const near = Math.round(EXPORT_SIZE / 4);
-    const far = Math.round(EXPORT_SIZE / 16);
-    this.blurA = this.target(near);
-    this.blurB = this.target(near);
-    this.blurC = this.target(far);
-    this.blurD = this.target(far);
+    this.scene = this.target(this.width, this.height);
+    const near = { w: Math.round(this.width / 4), h: Math.round(this.height / 4) };
+    const far = { w: Math.round(this.width / 16), h: Math.round(this.height / 16) };
+    this.blurA = this.target(near.w, near.h);
+    this.blurB = this.target(near.w, near.h);
+    this.blurC = this.target(far.w, far.h);
+    this.blurD = this.target(far.w, far.h);
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -68,11 +72,11 @@ export default class SigilRenderer {
     return { program, uniforms };
   }
 
-  target(size) {
+  target(w, h) {
     const gl = this.gl;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -81,13 +85,13 @@ export default class SigilRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { texture, framebuffer, size };
+    return { texture, framebuffer, w, h };
   }
 
   pass(prog, target, setup) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.framebuffer : null);
-    gl.viewport(0, 0, target ? target.size : this.size, target ? target.size : this.size);
+    gl.viewport(0, 0, target ? target.w : this.width, target ? target.h : this.height);
     gl.useProgram(prog.program);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.enableVertexAttribArray(0);
@@ -103,7 +107,7 @@ export default class SigilRenderer {
     this.pass(this.blurProg, to, (u) => {
       if (u.u_tex) gl.uniform1i(u.u_tex, 0);
       if (u.u_step) {
-        const step = 1.7 / to.size;
+        const step = 1.7 / (horizontal ? to.w : to.h);
         gl.uniform2f(u.u_step, horizontal ? step : 0, horizontal ? 0 : step);
       }
     });
@@ -118,6 +122,8 @@ export default class SigilRenderer {
 
     this.pass(this.sceneProg, this.scene, (u) => {
       if (u.u_phase) gl.uniform1f(u.u_phase, phase);
+      if (u.u_aspect) gl.uniform1f(u.u_aspect, this.width / this.height);
+      if (u.u_wide) gl.uniform1f(u.u_wide, this.wide ? 1 : 0);
     });
 
     this.blur(this.scene, this.blurA, true);
@@ -136,6 +142,7 @@ export default class SigilRenderer {
       if (u.u_scene) gl.uniform1i(u.u_scene, 0);
       if (u.u_bloom) gl.uniform1i(u.u_bloom, 1);
       if (u.u_glow) gl.uniform1i(u.u_glow, 2);
+      if (u.u_texel) gl.uniform2f(u.u_texel, 2.2 / this.width, 2.2 / this.height);
     });
   }
 

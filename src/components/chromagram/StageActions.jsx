@@ -15,7 +15,7 @@ export default function StageActions({ wide, onWide, onRecord, onStill, recordin
         )}
       >
         <Monitor className="h-3.5 w-3.5" />
-        {wide ? "Back to square" : "Wide 9840 × 1706"}
+        {wide ? "Back to square" : "Wide 3412 × 1706"}
       </button>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -45,7 +45,7 @@ export default function StageActions({ wide, onWide, onRecord, onStill, recordin
           className="flex items-center gap-2 rounded-full bg-[#ff5e3a] px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-black transition hover:bg-[#ff7a5c] disabled:opacity-50"
         >
           {recording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-          {recording ? "Rendering" : "Download 1706²"}
+          {recording ? "Rendering" : wide ? "Download wide" : "Download 1706²"}
         </button>
       </div>
     </div>

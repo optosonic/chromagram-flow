@@ -4,7 +4,7 @@ import SigilStage from "@/components/chromagram/SigilStage";
 import StageShell from "@/components/chromagram/StageShell";
 import TransportBar from "@/components/chromagram/TransportBar";
 import StageActions from "@/components/chromagram/StageActions";
-import { EXPORT_SIZE } from "@/components/chromagram/SigilRenderer";
+import { EXPORT_SIZE, WIDE_WIDTH } from "@/components/chromagram/SigilRenderer";
 import { recordingSupported, startCanvasRecording } from "@/components/chromagram/recorder";
 
 export const Route = createFileRoute("/")({
@@ -31,6 +31,9 @@ function IntroStudio() {
   const [recording, setRecording] = useState(false);
   const [video, setVideo] = useState(null);
   const [canRecord, setCanRecord] = useState(false);
+
+  const stageWidth = wide ? WIDE_WIDTH : EXPORT_SIZE;
+  const stageDims = `${stageWidth} × ${EXPORT_SIZE}`;
 
   useEffect(() => {
     setCanRecord(recordingSupported());
@@ -95,7 +98,7 @@ function IntroStudio() {
     const blob = await capture.stop();
     setRecording(false);
     const url = URL.createObjectURL(blob);
-    const filename = `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-60fps.${capture.extension}`;
+    const filename = `chromagram-sigil-${stageWidth}x${EXPORT_SIZE}-60fps.${capture.extension}`;
     setVideo({ url, filename, size: `${(blob.size / 1048576).toFixed(1)} MB` });
     const link = document.createElement("a");
     link.href = url;
@@ -109,7 +112,7 @@ function IntroStudio() {
     const frame = String(Math.floor(time * 60)).padStart(3, "0");
     const link = document.createElement("a");
     link.href = data;
-    link.download = `chromagram-sigil-${EXPORT_SIZE}x${EXPORT_SIZE}-frame-${frame}.png`;
+    link.download = `chromagram-sigil-${stageWidth}x${EXPORT_SIZE}-frame-${frame}.png`;
     link.click();
   };
 
@@ -128,8 +131,8 @@ function IntroStudio() {
           </div>
         </div>
         <div className="text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.26em] text-white/30">
-          <p>1706 × 1706</p>
-          <p className="text-white/20">60 fps · square master</p>
+          <p>{stageDims}</p>
+          <p className="text-white/20">60 fps · {wide ? "wide master" : "square master"}</p>
         </div>
       </header>
 
@@ -140,6 +143,7 @@ function IntroStudio() {
             playing={playing}
             loop={loop}
             duration={duration}
+            wide={wide}
             onTime={setTime}
             onEnded={handleEnded}
             className={wide ? "block h-full w-full" : undefined}
@@ -148,7 +152,7 @@ function IntroStudio() {
         </StageShell>
         <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/25">
           {wide
-            ? "9840 × 1706 composite · square centred"
+            ? `${stageDims} · dots bleed past the square`
             : recording
               ? "capturing in real time at 60 fps"
               : "live render · resolution independent"}
