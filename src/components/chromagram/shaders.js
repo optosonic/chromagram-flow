@@ -35,11 +35,13 @@ uniform sampler2D u_bloom;
 uniform sampler2D u_glow;
 
 void main() {
-  // Keep the sampled strokes as the master; the blend sits behind them.
   vec3 base = texture2D(u_scene, v_uv).rgb;
   vec3 near = texture2D(u_bloom, v_uv).rgb;
   vec3 far = texture2D(u_glow, v_uv).rgb;
-  vec3 c = base * 0.96 + near * 0.26 + far * 0.14;
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+  // Bloom derives only from the supplied colors. Screen it behind the
+  // geometric core without clipping the red channels into yellow or white.
+  vec3 halo = clamp(near * 2.0 + far * 1.5, 0.0, 0.72);
+  vec3 c = base + (1.0 - base) * halo;
+  gl_FragColor = vec4(c, 1.0);
 }
 `;

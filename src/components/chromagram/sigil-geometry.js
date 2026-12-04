@@ -4,6 +4,19 @@ const TAU = Math.PI * 2;
 const { white: WHITE, cream: PEACH, deepRed: DEEP_RED, brightRed: BRIGHT_RED } = SIGIL_COLORS;
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
+export const SIGIL_RINGS = [
+  [0.018, 0.7], [0.033, 0.7], [0.050, 0.9], [0.068, 0.65],
+  [0.085, 0.85], [0.103, 0.8], [0.122, 0.75], [0.140, 1.0],
+  [0.158, 0.75], [0.178, 0.95], [0.197, 0.8], [0.216, 0.9],
+  [0.231, 1.2], [0.247, 2.4], [0.264, 0.9], [0.281, 0.65],
+  [0.433, 0.9], [0.453, 1.2], [0.470, 0.8], [0.485, 1.7],
+  [0.502, 1.0], [0.518, 1.1], [0.536, 1.3], [0.550, 0.8],
+  [0.566, 1.6], [0.580, 0.95], [0.598, 1.1], [0.615, 0.8],
+  [0.634, 1.3], [0.649, 2.5], [0.665, 0.9], [0.681, 1.6],
+  [0.701, 1.8], [0.731, 0.95], [0.763, 2.3], [0.780, 0.9],
+  [0.813, 1.0], [0.837, 0.75],
+];
+
 // Each stroke is a strip of triangles, not a full-screen distance-field loop.
 // The exported master therefore keeps subpixel lines without softening the geometry.
 export function buildSigilGeometry() {
@@ -40,21 +53,7 @@ export function buildSigilGeometry() {
     const c = Math.cos(angle), s = Math.sin(angle);
     stroke([[c * from, s * from], [c * to, s * to]], width, color, energy, seed);
   }
-  // Keep every radius and stroke width; only replace the band colors.
-  // Repeat the reference's twelve-band color sequence from the center outward.
-  const rings = [
-    [0.018, 0.7], [0.033, 0.7], [0.050, 0.9], [0.068, 0.65],
-    [0.085, 0.85], [0.103, 0.8], [0.122, 0.75], [0.140, 1.0],
-    [0.158, 0.75], [0.178, 0.95], [0.197, 0.8], [0.216, 0.9],
-    [0.231, 1.2], [0.247, 2.4], [0.264, 0.9], [0.281, 0.65],
-    [0.433, 0.9], [0.453, 1.2], [0.470, 0.8], [0.485, 1.7],
-    [0.502, 1.0], [0.518, 1.1], [0.536, 1.3], [0.550, 0.8],
-    [0.566, 1.6], [0.580, 0.95], [0.598, 1.1], [0.615, 0.8],
-    [0.634, 1.3], [0.649, 2.5], [0.665, 0.9], [0.681, 1.6],
-    [0.701, 1.8], [0.731, 0.95], [0.763, 2.3], [0.780, 0.9],
-    [0.813, 1.0], [0.837, 0.75],
-  ];
-  rings.forEach(([r, width], i) => {
+  SIGIL_RINGS.forEach(([r, width], i) => {
     const color = REFERENCE_BANDS[i % REFERENCE_BANDS.length];
     ring(r, width, color, 1, i + 3, r < 0.28 ? 0.0004 : 0.0013);
     if (r > 0.43) ring(r + 0.006, 0.35, color, 0.24, i + 3);

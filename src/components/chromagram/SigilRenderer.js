@@ -1,6 +1,7 @@
 import { BLUR_FRAG, COMPOSITE_FRAG, VERT } from "@/components/chromagram/shaders";
 import { FIELD_VERT, FIELD_FRAG } from "@/components/chromagram/field-shaders";
 import { buildSigilGeometry } from "@/components/chromagram/sigil-geometry";
+import FlowParticles from "@/components/chromagram/FlowParticles";
 
 export const EXPORT_SIZE = 1706;
 
@@ -45,14 +46,15 @@ export default class SigilRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, geometry, gl.STATIC_DRAW);
     this.fieldAttributes = [
       ["a_pos", 2, 0], ["a_normal", 2, 2], ["a_side", 1, 4],
-      ["a_width", 1, 5], ["a_color", 3, 6], ["a_seed", 1, 9],
+      ["a_width", 1, 5], ["a_color", 3, 6], ["a_seed", 1, 9], ["a_along", 1, 10],
     ].map(([name, count, offset]) => ({ location: gl.getAttribLocation(this.fieldProg.program, name), count, offset }));
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
     this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow"]);
+    this.flow = new FlowParticles(gl, this.build.bind(this));
 
     this.scene = this.target(EXPORT_SIZE);
-    const near = Math.round(EXPORT_SIZE / 4);
-    const far = Math.round(EXPORT_SIZE / 16);
+    const near = Math.round(EXPORT_SIZE / 2);
+    const far = Math.round(EXPORT_SIZE / 8);
     this.blurA = this.target(near);
     this.blurB = this.target(near);
     this.blurC = this.target(far);
@@ -114,7 +116,7 @@ export default class SigilRenderer {
     this.pass(this.blurProg, to, (u) => {
       if (u.u_tex) gl.uniform1i(u.u_tex, 0);
       if (u.u_step) {
-        const step = (to.size > this.size / 4 ? 1.4 : 2.6) / to.size;
+        const step = 1.6 / to.size;
         gl.uniform2f(u.u_step, horizontal ? step : 0, horizontal ? 0 : step);
       }
     });
@@ -143,8 +145,9 @@ export default class SigilRenderer {
     // Coverage is premultiplied; source-over prevents overlapping reds bleaching white.
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, this.fieldCount);
-    gl.disable(gl.BLEND);
     this.fieldAttributes.forEach(({ location }) => gl.disableVertexAttribArray(location));
+    this.flow.render(phase, this.size);
+    gl.disable(gl.BLEND);
 
     this.blur(this.scene, this.blurA, true);
     this.blur(this.blurA, this.blurB, false);
@@ -172,6 +175,7 @@ export default class SigilRenderer {
       gl.deleteTexture(t.texture);
       gl.deleteFramebuffer(t.framebuffer);
     });
+    this.flow.dispose();
     gl.deleteBuffer(this.buffer);
     gl.deleteBuffer(this.fieldBuffer);
     [this.fieldProg, this.blurProg, this.compProg].forEach(({ program }) => gl.deleteProgram(program));
