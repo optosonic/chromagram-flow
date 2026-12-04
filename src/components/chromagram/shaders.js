@@ -1,8 +1,11 @@
-import { REFERENCE_BANDS } from "@/components/chromagram/reference-palette";
+import { REFERENCE_BANDS, SPECK_BANDS } from "@/components/chromagram/reference-palette";
 
-const PALETTE_GLSL = REFERENCE_BANDS.map((color, index) =>
+const glslPalette = (bands) => bands.map((color, index) =>
   `if (index < ${(index + 1).toFixed(1)}) return vec3(${color.map((channel) => channel.toFixed(8)).join(", ")});`
 ).join("\n  ");
+
+const PALETTE_GLSL = glslPalette(REFERENCE_BANDS);
+const SPECK_GLSL = glslPalette(SPECK_BANDS);
 
 export const VERT = `
 attribute vec2 a_pos;
@@ -31,6 +34,12 @@ vec3 referenceColor(float index) {
 
 vec3 pigment(float seed) {
   return referenceColor(floor(hash11(seed + 17.2) * 12.0));
+}
+
+// Dots cycle evenly through every supplied hue.
+vec3 speckColor(float seed) {
+  ${SPECK_GLSL}
+  return vec3(1.0);
 }
 
 void paint(inout vec4 ink, float energy, vec3 color) {
@@ -79,7 +88,7 @@ void dust(inout vec4 ink, vec2 p, float layer, float phase) {
   float fieldMask = smoothstep(0.06, 0.23, length(p))
                   * (1.0 - smoothstep(0.95, 1.22, length(p)));
   float visible = step(0.76, hash11(seed + 2.0)) * fieldMask * shimmer;
-  paint(ink, (point + trail + haze) * visible * (0.16 + layer * 0.16), pigment(seed + 240.0));
+  paint(ink, (point + trail + haze) * visible * (0.32 + layer * 0.22), speckColor(seed + 240.0));
 }
 
 void main() {
