@@ -4,6 +4,8 @@ import SigilStage from "@/components/chromagram/SigilStage";
 import StageShell from "@/components/chromagram/StageShell";
 import TransportBar from "@/components/chromagram/TransportBar";
 import StageActions from "@/components/chromagram/StageActions";
+import SceneTabs from "@/components/chromagram/SceneTabs";
+import { SCENES, sceneById } from "@/components/chromagram/scenes";
 import { EXPORT_SIZE, WIDE_WIDTH } from "@/components/chromagram/SigilRenderer";
 import { recordingSupported, startCanvasRecording } from "@/components/chromagram/recorder";
 
@@ -28,12 +30,15 @@ function IntroStudio() {
   const [duration, setDuration] = useState(30);
   const [time, setTime] = useState(0);
   const [wide, setWide] = useState(false);
+  const [sceneId, setSceneId] = useState(SCENES[0].id);
   const [recording, setRecording] = useState(false);
   const [video, setVideo] = useState(null);
   const [canRecord, setCanRecord] = useState(false);
 
   const stageWidth = wide ? WIDE_WIDTH : EXPORT_SIZE;
   const stageDims = `${stageWidth} × ${EXPORT_SIZE}`;
+  const scene = sceneById(sceneId);
+  const sceneIndex = Math.max(0, SCENES.findIndex((item) => item.id === sceneId));
 
   useEffect(() => {
     setCanRecord(recordingSupported());
@@ -98,7 +103,7 @@ function IntroStudio() {
     const blob = await capture.stop();
     setRecording(false);
     const url = URL.createObjectURL(blob);
-    const filename = `chromagram-sigil-${stageWidth}x${EXPORT_SIZE}-60fps.${capture.extension}`;
+    const filename = `chromagram-${scene.id}-${stageWidth}x${EXPORT_SIZE}-60fps.${capture.extension}`;
     setVideo({ url, filename, size: `${(blob.size / 1048576).toFixed(1)} MB` });
     const link = document.createElement("a");
     link.href = url;
@@ -112,7 +117,7 @@ function IntroStudio() {
     const frame = String(Math.floor(time * 60)).padStart(3, "0");
     const link = document.createElement("a");
     link.href = data;
-    link.download = `chromagram-sigil-${stageWidth}x${EXPORT_SIZE}-frame-${frame}.png`;
+    link.download = `chromagram-${scene.id}-${stageWidth}x${EXPORT_SIZE}-frame-${frame}.png`;
     link.click();
   };
 
@@ -126,7 +131,7 @@ function IntroStudio() {
           <div>
             <p className="font-display text-xl leading-none tracking-[0.01em]">Chromagram</p>
             <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.34em] text-white/35">
-              Intro sigil · 01
+              {scene.label} · {String(sceneIndex + 1).padStart(2, "0")}
             </p>
           </div>
         </div>
@@ -137,6 +142,7 @@ function IntroStudio() {
       </header>
 
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-4 py-2">
+        <SceneTabs scenes={SCENES} active={sceneId} onChange={setSceneId} />
         <StageShell wide={wide}>
           <SigilStage
             ref={stageRef}
@@ -144,6 +150,8 @@ function IntroStudio() {
             loop={loop}
             duration={duration}
             wide={wide}
+            fragment={scene.fragment}
+            background={scene.background}
             onTime={setTime}
             onEnded={handleEnded}
             className={wide ? "block h-full w-full" : undefined}

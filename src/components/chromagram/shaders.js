@@ -224,6 +224,7 @@ uniform sampler2D u_scene;
 uniform sampler2D u_bloom;
 uniform sampler2D u_glow;
 uniform vec2 u_texel;
+uniform vec3 u_bg;
 
 void main() {
   // Small optical defocus plus wider colored diffusion, with no amber tone map.
@@ -237,7 +238,7 @@ void main() {
   vec4 far = texture2D(u_glow, v_uv);
   vec4 diffusion = near * 1.60 + far * 0.90;
 
-  vec3 background = vec3(5.0, 1.0, 1.0) / 255.0;
+  vec3 background = u_bg;
   vec3 c = background * (1.0 - clamp(diffusion.a, 0.0, 1.0)) + diffusion.rgb;
   c = c * (1.0 - base.a) + base.rgb;
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);

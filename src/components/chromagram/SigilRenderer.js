@@ -17,7 +17,7 @@ function compile(gl, type, source) {
 }
 
 export default class SigilRenderer {
-  constructor(canvas, wide = false) {
+  constructor(canvas, { wide = false, fragment = SCENE_FRAG, background = [5 / 255, 1 / 255, 1 / 255] } = {}) {
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
@@ -30,6 +30,7 @@ export default class SigilRenderer {
     this.gl = gl;
     this.canvas = canvas;
     this.wide = wide;
+    this.background = background;
     this.width = wide ? WIDE_WIDTH : EXPORT_SIZE;
     this.height = EXPORT_SIZE;
     canvas.width = this.width;
@@ -39,9 +40,9 @@ export default class SigilRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-    this.sceneProg = this.build(VERT, SCENE_FRAG, ["u_phase", "u_aspect", "u_wide"]);
+    this.sceneProg = this.build(VERT, fragment, ["u_phase", "u_aspect", "u_wide"]);
     this.blurProg = this.build(VERT, BLUR_FRAG, ["u_tex", "u_step"]);
-    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow", "u_texel"]);
+    this.compProg = this.build(VERT, COMPOSITE_FRAG, ["u_scene", "u_bloom", "u_glow", "u_texel", "u_bg"]);
 
     this.scene = this.target(this.width, this.height);
     const near = { w: Math.round(this.width / 4), h: Math.round(this.height / 4) };
@@ -143,6 +144,7 @@ export default class SigilRenderer {
       if (u.u_bloom) gl.uniform1i(u.u_bloom, 1);
       if (u.u_glow) gl.uniform1i(u.u_glow, 2);
       if (u.u_texel) gl.uniform2f(u.u_texel, 2.2 / this.width, 2.2 / this.height);
+      if (u.u_bg) gl.uniform3f(u.u_bg, this.background[0], this.background[1], this.background[2]);
     });
   }
 
