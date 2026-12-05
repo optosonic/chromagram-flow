@@ -8,6 +8,8 @@ import SceneTabs from "@/components/chromagram/SceneTabs";
 import { SCENES, sceneById } from "@/components/chromagram/scenes";
 import { EXPORT_SIZE, WIDE_WIDTH } from "@/components/chromagram/SigilRenderer";
 import { recordingSupported, startCanvasRecording } from "@/components/chromagram/recorder";
+import { MAX_VIDEO_WIDTH, renderSequence, sequenceSupported } from "@/components/chromagram/sequence";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,6 +36,8 @@ function IntroStudio() {
   const [recording, setRecording] = useState(false);
   const [video, setVideo] = useState(null);
   const [canRecord, setCanRecord] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const cancelRef = useRef(false);
 
   const scene = sceneById(sceneId);
   const stageWidth = scene.width ?? (wide ? WIDE_WIDTH : EXPORT_SIZE);
@@ -86,11 +90,46 @@ function IntroStudio() {
     if (next.duration) handleDuration(next.duration);
   };
 
+  const handleSequence = async (stage, canvas) => {
+    if (!sequenceSupported()) {
+      toast.error("Rendering frames at this size needs Chrome or Edge on a computer.");
+      return;
+    }
+    const folder = await window.showDirectoryPicker({ mode: "readwrite" }).catch(() => null);
+    if (!folder) return;
+
+    const frames = Math.round(duration * 60);
+    cancelRef.current = false;
+    setVideo(null);
+    setPlaying(false);
+    setRecording(true);
+    setProgress({ done: 0, frames });
+    const written = await renderSequence({
+      stage,
+      canvas,
+      folder,
+      name: `chromagram-${scene.id}-${stageWidth}x${EXPORT_SIZE}`,
+      frames,
+      onProgress: (done) => setProgress({ done, frames }),
+      cancelled: () => cancelRef.current,
+    });
+    setRecording(false);
+    setProgress(null);
+    stage.seek(0);
+    setTime(0);
+    if (written === frames) toast.success(`${frames} frames saved to the folder.`);
+    else toast(`Stopped after ${written} of ${frames} frames.`);
+  };
+
   const handleRecord = async () => {
     const stage = stageRef.current;
     if (!stage || recording) return;
     const canvas = stage.canvas();
     if (!canvas) return;
+    if (stageWidth > MAX_VIDEO_WIDTH) {
+      await handleSequence(stage, canvas);
+      return;
+    }
 
     setVideo(null);
     setLoop(false);
@@ -170,7 +209,9 @@ function IntroStudio() {
           />
         </StageShell>
         <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/25">
-          {wide
+          {progress
+            ? `rendering frame ${progress.done} of ${progress.frames} · keep this tab open`
+            : wide
             ? `${stageDims} · dots bleed past the square`
             : recording
               ? "capturing in real time at 60 fps"
@@ -200,6 +241,8 @@ function IntroStudio() {
             recording={recording}
             video={video}
             canRecord={canRecord}
+            sequence={stageWidth > MAX_VIDEO_WIDTH}
+            onCancel={progress ? () => { cancelRef.current = true; } : undefined}
           />
         </div>
       </footer>

@@ -1,7 +1,7 @@
 import { Download, Film, Loader2, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export default function StageActions({ wide, onWide, onRecord, onStill, recording, video, canRecord }) {
+export default function StageActions({ wide, onWide, onRecord, onStill, recording, video, canRecord, sequence, onCancel }) {
   return (
     <div className="flex flex-col gap-3 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
       <button
@@ -41,12 +41,22 @@ export default function StageActions({ wide, onWide, onRecord, onStill, recordin
         <button
           type="button"
           onClick={onRecord}
-          disabled={recording || !canRecord}
+          disabled={recording || (!canRecord && !sequence)}
           className="flex items-center gap-2 rounded-full bg-[#ff5e3a] px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-black transition hover:bg-[#ff7a5c] disabled:opacity-50"
         >
           {recording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-          {recording ? "Rendering" : wide ? "Download wide" : "Download 1706²"}
+          {recording ? "Rendering" : sequence ? "Render PNG frames" : wide ? "Download wide" : "Download 1706²"}
         </button>
+
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full border border-white/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-white/55 transition hover:border-white/35 hover:text-white"
+          >
+            Stop
+          </button>
+        ) : null}
       </div>
     </div>
   );
