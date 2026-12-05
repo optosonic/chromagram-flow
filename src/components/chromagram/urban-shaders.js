@@ -8,8 +8,8 @@ uniform float u_wide;
 
 #define TAU 6.283185307
 
-const vec3 C_OCHRE = vec3(0.90196078, 0.27450980, 0.14901961); // #E64626
-const vec3 C_TINT = vec3(0.92100000, 0.51200000, 0.43300000);
+const vec3 C_AMBER = vec3(1.00000000, 0.69019608, 0.00000000); // amber #FFB000
+const vec3 C_TINT = vec3(1.00000000, 0.84000000, 0.48000000);
 const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 const float CELL = 2.4;
 const float ROOF = 5.8;
@@ -47,6 +47,8 @@ float tower(vec2 cell, vec3 ro, vec3 rd, out vec3 bc, out vec3 bh, out vec3 nrm)
   bh = vec3(0.0);
   nrm = vec3(0.0, 1.0, 0.0);
   if (abs(cell.y) < 0.5) return -1.0;
+  // Keep the plot beside the Eclipse tower open so nothing hides it.
+  if (abs(cell.x - 2.0) < 0.5 && abs(cell.y + 1.0) < 0.5) return -1.0;
   float back = step(cell.y, -0.5);
   if (hash21(cell + 3.1) < mix(0.45, 0.20, back)) return -1.0;
 
@@ -74,6 +76,57 @@ float tower(vec2 cell, vec3 ro, vec3 rd, out vec3 bc, out vec3 bh, out vec3 nrm)
   return best;
 }
 
+// The Eclipse tower beside the station: an elliptical glass drum with a
+// sloping crown instead of a flat-topped box.
+const vec3 E_POS = vec3(3.6, 0.0, -1.2);
+const vec2 E_AX = vec2(0.95, 0.55);
+const float E_H = 4.5;
+const float E_SLOPE = 0.5;
+
+float eclipse(vec3 ro, vec3 rd, out float top) {
+  top = 0.0;
+  vec3 o = ro - E_POS;
+  vec2 o2 = o.xz / E_AX;
+  vec2 d2 = rd.xz / E_AX;
+  float A = dot(d2, d2);
+  float B = dot(o2, d2);
+  float disc = B * B - A * (dot(o2, o2) - 1.0);
+  if (disc < 0.0) return -1.0;
+  float root = sqrt(disc);
+  float tn = (-B - root) / A;
+  float tf = (-B + root) / A;
+  float y = ro.y + rd.y * tn;
+  float crown = E_H + E_SLOPE * (o2.x + d2.x * tn);
+  if (y < 0.0) return -1.0;
+  if (y <= crown) return tn;
+  float tr = (E_H + E_SLOPE * o2.x - ro.y) / (rd.y - E_SLOPE * d2.x);
+  if (tr > tn && tr < tf) { top = 1.0; return tr; }
+  return -1.0;
+}
+
+vec3 eclipseFace(vec3 pos, vec3 rd, float t, float top, float phase) {
+  vec3 l = pos - E_POS;
+  vec2 q = l.xz / E_AX;
+  float w = 0.0013 * t;
+  if (top > 0.5) {
+    float edge = (1.0 - length(q)) * 0.7;
+    return C_TINT * (stroke(edge, w * 1.6) + 0.45 * stroke(edge - 0.2, w));
+  }
+  vec3 n = normalize(vec3(q.x / E_AX.x, 0.0, q.y / E_AX.y));
+  float facing = abs(dot(rd, n));
+  float crown = E_H + E_SLOPE * q.x;
+  float theta = atan(q.y, q.x);
+  float fade = smoothstep(0.04, 0.30, facing);
+  float panes = (stroke(ruled(l.y, 0.24), w * 0.8) * 0.60
+               + stroke(ruled(theta, TAU / 44.0) * 0.75, w * 0.8) * 0.35) * fade;
+  float refl = smoothstep(0.45, 1.0, 0.5 + 0.5 * sin(theta * 2.0 + l.y * 0.9 + phase));
+  float outline = stroke(crown - l.y, w * 1.6) + stroke(l.y, w * 1.4)
+                + (1.0 - smoothstep(0.0, 0.10, facing)) * 0.8;
+  vec3 col = C_AMBER * (outline + panes * (0.40 + 0.60 * refl));
+  col += C_TINT * (panes * refl * 0.5 + outline * 0.35);
+  return col;
+}
+
 // Glass faces: a bright outline, a window grid, and a slow band of
 // reflected light that slides across the grid.
 vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, float phase) {
@@ -82,7 +135,7 @@ vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, 
   if (nrm.y > 0.5) {
     float e = min(bh.x - abs(l.x), bh.z - abs(l.z));
     float inset = abs(e - 0.28 * min(bh.x, bh.z));
-    return C_OCHRE * (stroke(e, w * 1.4) + 0.40 * stroke(inset, w));
+    return C_AMBER * (stroke(e, w * 1.4) + 0.40 * stroke(inset, w));
   }
   float side = step(0.5, nrm.x);
   float a = mix(l.x, l.z, side);
@@ -95,13 +148,13 @@ vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, 
                + stroke(ruled(a + ha, 0.20), w * 0.8) * 0.30) * fade;
   float refl = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(a * 1.4 + y * 1.1 + phase + seed * TAU));
   float shade = mix(0.85, 0.55, side);
-  vec3 col = C_OCHRE * (stroke(e, w * 1.4) + panes * (0.35 + 0.65 * refl)) * shade;
+  vec3 col = C_AMBER * (stroke(e, w * 1.4) + panes * (0.35 + 0.65 * refl)) * shade;
   col += C_TINT * panes * refl * 0.35 * shade;
   return col;
 }
 
 // Street level: block lines, four curving tracks, a ribbed station roof
-// and two trains that pass in opposite directions once per loop.
+// and trains that run both ways and pass out of sight under the roof.
 vec3 ground(vec3 pos, float t, float phase) {
   float w = 0.0013 * t;
   float bend = 0.3 * pos.x + 0.5;
@@ -110,7 +163,7 @@ vec3 ground(vec3 pos, float t, float phase) {
   float corridor = 1.0 - smoothstep(0.80, 0.86, abs(wn));
 
   float streets = min(ruled(pos.x, CELL), ruled(pos.z, CELL));
-  vec3 col = C_OCHRE * stroke(streets, w) * 0.22 * (1.0 - corridor);
+  vec3 col = C_AMBER * stroke(streets, w) * 0.22 * (1.0 - corridor);
 
   float inTracks = 1.0 - smoothstep(0.60, 0.62, abs(wn));
   float tc = abs(mod(wn + 0.6, 0.3) - 0.15);
@@ -130,8 +183,8 @@ vec3 ground(vec3 pos, float t, float phase) {
     float fi = float(i);
     float dir = 1.0 - 2.0 * fi;
     float lane = -0.15 + 0.3 * fi;
-    float xt = dir * (-24.0 + 48.0 * fract(phase / TAU + fi * 0.37));
-    float along = pos.x - xt;
+    // A train every 24 units; one loop moves each exactly one spacing on.
+    float along = mod(pos.x - dir * 24.0 * phase / TAU + fi * 9.0 + 12.0, 24.0) - 12.0;
     float across = wn - lane;
     float body = (1.0 - smoothstep(1.10, 1.12, abs(along)))
                * (1.0 - smoothstep(0.085, 0.095, abs(across)));
@@ -143,9 +196,11 @@ vec3 ground(vec3 pos, float t, float phase) {
     lamps += exp(-dot(lamp, lamp) / 0.0035);
   }
 
-  col += C_OCHRE * ((rails + kerb) * (1.0 - 0.7 * under) + canopy) * (1.0 - cover);
-  col += C_TINT * trains * 0.9;
-  col += C_WHITE * lamps * 0.8;
+  // The roof hides whatever passes beneath it.
+  float open = 1.0 - under;
+  col += C_AMBER * ((rails + kerb) * (1.0 - 0.7 * under) + canopy) * (1.0 - cover * open);
+  col += C_TINT * trains * 0.9 * open;
+  col += C_WHITE * lamps * 0.8 * open;
   return col;
 }
 
@@ -154,24 +209,26 @@ void main() {
   vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
 
   // The city floats inside the frame and dissolves before every edge.
-  vec2 pm = (v_uv - 0.5) * 2.0;
-  float rim = pow(pow(abs(pm.x), 4.0) + pow(abs(pm.y), 4.0), 0.25);
+  // On the strip only the last square at each end fades out.
+  float ex = max(abs(p.x) - (u_aspect - 1.0), 0.0);
+  float rim = pow(pow(ex, 4.0) + pow(abs(p.y), 4.0), 0.25);
   float mask = 1.0 - smoothstep(0.66, 0.97, rim);
   if (mask <= 0.0) {
     gl_FragColor = vec4(0.0);
     return;
   }
 
-  // A high, steep, slightly rolled viewpoint that sways very slowly.
-  vec3 look = vec3(0.6, 0.0, -0.4);
-  float ang = 0.50 + 0.10 * sin(phase);
-  vec3 ro = look + vec3(sin(ang) * 7.4, 9.0 + 0.35 * cos(phase), cos(ang) * 7.4);
-  vec3 f = normalize(look - ro);
+  // A high, steep viewpoint that sways very slowly. The eye slides along the
+  // tracks with the horizontal position, so the whole strip is seen from the
+  // same angle and nothing stretches towards the ends.
+  vec3 look = vec3(3.2, 0.0, -0.4);
+  float ang = 0.42 + 0.05 * sin(phase);
+  vec3 eye = look + vec3(sin(ang) * 7.4, 9.0 + 0.3 * cos(phase), cos(ang) * 7.4);
+  vec3 f = normalize(look - eye);
   vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
   vec3 u = cross(r, f);
-  float roll = 0.20 + 0.03 * sin(phase);
-  vec2 s = mat2(cos(roll), -sin(roll), sin(roll), cos(roll)) * p;
-  vec3 rd = normalize(s.x * r + s.y * u + 1.7 * f + vec3(0.00013, 0.0, 0.00007));
+  vec3 ro = eye + vec3(p.x * 6.8, 0.0, 0.0);
+  vec3 rd = normalize(p.y * u + 1.7 * f + vec3(0.00013, 0.0, 0.00007));
   if (rd.y > -0.03) {
     gl_FragColor = vec4(0.0);
     return;
@@ -191,8 +248,15 @@ void main() {
   vec3 bc = vec3(0.0);
   vec3 bh = vec3(0.0);
   vec3 nrm = vec3(0.0, 1.0, 0.0);
+  float top = 0.0;
+  float special = 0.0;
   for (int i = 0; i < 36; i++) {
-    tHit = tower(cell, ro, rd, bc, bh, nrm);
+    if (abs(cell.x - 1.0) < 0.5 && abs(cell.y + 1.0) < 0.5) {
+      tHit = eclipse(ro, rd, top);
+      special = step(0.0, tHit);
+    } else {
+      tHit = tower(cell, ro, rd, bc, bh, nrm);
+    }
     if (tHit > 0.0) break;
     if (min(tNext.x, tNext.y) > tEnd) break;
     if (tNext.x < tNext.y) { cell.x += stp.x; tNext.x += inv.x; }
@@ -201,7 +265,10 @@ void main() {
 
   float t = tEnd;
   vec3 col;
-  if (tHit > 0.0) {
+  if (tHit > 0.0 && special > 0.5) {
+    t = tHit;
+    col = eclipseFace(ro + rd * t, rd, t, top, phase);
+  } else if (tHit > 0.0) {
     t = tHit;
     float seed = hash21(floor(bc.xz / CELL));
     col = facade(ro + rd * t, rd, bc, bh, nrm, t, seed, phase);
