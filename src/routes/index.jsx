@@ -95,7 +95,14 @@ function IntroStudio() {
       toast.error("Rendering frames at this size needs Chrome or Edge on a computer.");
       return;
     }
-    const folder = await window.showDirectoryPicker({ mode: "readwrite" }).catch(() => null);
+    const folder = await window.showDirectoryPicker({ mode: "readwrite" }).catch((error) => {
+      // Closing the folder window is a normal cancel; anything else means the
+      // browser refused, which it does when the app runs inside another page.
+      if (error.name !== "AbortError") {
+        toast.error("The browser blocked the folder picker here. Open the app in its own browser tab and try again.", { duration: 12000 });
+      }
+      return null;
+    });
     if (!folder) return;
 
     const frames = Math.round(duration * 60);
