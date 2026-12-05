@@ -1,5 +1,5 @@
 import { SCENE_FRAG } from "@/components/chromagram/shaders";
-import LiquidRing from "@/components/chromagram/LiquidRing";
+import { RING_SCENE_FRAG } from "@/components/chromagram/ring-shaders";
 import AngularSweep from "@/components/chromagram/AngularSweep";
 
 export const SCENES = [
@@ -12,7 +12,7 @@ export const SCENES = [
   {
     id: "ring",
     label: "Fluid ring",
-    geometry: LiquidRing,
+    fragment: RING_SCENE_FRAG,
     background: [0, 0, 0],
   },
   {

@@ -1,54 +1,10 @@
-export const RING_VERT = `
-precision highp float;
-attribute vec2 a_pos;
-uniform float u_phase;
-uniform float u_aspect;
-varying vec3 v_position;
-varying vec3 v_normal;
-varying vec2 v_uv;
-varying float v_width;
-
-// A single closed, curled membrane, not two painted annuli. Radial width
-// rotates into depth three times around the loop, making real fold crossings.
-vec3 surface(float a, float v) {
-  float p = u_phase;
-  float radius = 0.625 + 0.018 * sin(3.0 * a + 0.28 * sin(p))
-                       + 0.012 * sin(5.0 * a + 0.35 * cos(p) + 1.3)
-                       + 0.004 * sin(11.0 * a + 0.8 * v + 0.25 * sin(p));
-  float width = 0.066 + 0.011 * sin(3.0 * a - 0.30 * cos(p));
-  float twist = 3.0 * a + 0.42 * sin(2.0 * a + 0.25 * sin(p)) - p + 0.4;
-  float bow = 0.40 * (1.0 - v * v);
-  float r = radius + width * (v * cos(twist) + bow * sin(twist));
-  float z = 0.024 * sin(4.0 * a + 0.25 * sin(p))
-          + width * (v * sin(twist) - bow * cos(twist));
-  vec3 point = vec3(r * cos(a), r * sin(a) * 1.03, z);
-  float tiltX = 0.055 + 0.025 * sin(p);
-  float tiltY = -0.025 + 0.025 * cos(p);
-  point.yz = mat2(cos(tiltX), -sin(tiltX), sin(tiltX), cos(tiltX)) * point.yz;
-  point.xz = mat2(cos(tiltY), -sin(tiltY), sin(tiltY), cos(tiltY)) * point.xz;
-  return point;
-}
-
-void main() {
-  float a = a_pos.x, v = a_pos.y;
-  vec3 point = surface(a, v);
-  vec3 along = surface(a + 0.0007, v) - point;
-  vec3 across = surface(a, v + 0.003) - point;
-  v_normal = normalize(cross(along, across));
-  v_position = point;
-  v_uv = a_pos;
-  v_width = 0.066 + 0.011 * sin(3.0 * a - 0.30 * cos(u_phase));
-  // The worst-case surface extent, including perspective, stays below .84.
-  gl_Position = vec4(point.x * 1.075 / u_aspect, point.y * 1.075, 0.0, 1.0 - point.z / 4.0);
-}
-`;
-
 export const RING_SCENE_FRAG = `
 precision highp float;
-varying vec3 v_position;
-varying vec3 v_normal;
+
 varying vec2 v_uv;
-varying float v_width;
+uniform float u_phase;
+uniform float u_aspect;
+uniform float u_wide;
 
 const vec3 C_RED = vec3(0.78431373, 0.23921569, 0.19607843);
 const vec3 C_ORANGE = vec3(0.90980392, 0.47450980, 0.21176471);
@@ -56,36 +12,53 @@ const vec3 C_AMBER = vec3(0.96078431, 0.62745098, 0.35294118);
 const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 
 void main() {
-  vec3 view = normalize(vec3(0.0, 0.0, 4.0) - v_position);
-  vec3 normal = normalize(v_normal);
-  if (dot(normal, view) < 0.0) normal = -normal;
-  vec3 reflected = reflect(-view, normal);
-  float facing = max(dot(normal, view), 0.0);
-  float fresnel = pow(1.0 - facing, 3.0);
+  float phase = u_phase;
+  vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
+  float d = length(p);
+  float a = atan(p.y, p.x);
+  vec3 col = vec3(0.0);
 
-  // Reflections come from surface orientation. They travel over the folds
-  // as the membrane rolls, rather than being a painted sinusoidal gradient.
-  float key = pow(max(dot(reflected, normalize(vec3(0.15, 0.75, 1.0))), 0.0), 20.0);
-  float fill = pow(max(dot(reflected, normalize(vec3(-0.75, -0.35, 0.70))), 0.0), 12.0);
-  float grazing = pow(max(dot(reflected, normalize(vec3(0.90, 0.10, 0.20))), 0.0), 60.0);
-  float specular = key * 0.85 + fill * 0.62 + grazing * 0.45;
-  float body = clamp(0.17 + (1.0 - facing) * 0.16 + fresnel * 0.34 + specular * 0.48, 0.0, 0.88);
-  vec3 pigment = mix(C_RED, C_ORANGE, 0.12 + 0.32 * clamp(specular, 0.0, 1.0));
-  vec3 color = pigment * body;
-  float alpha = body;
+  // Seven translucent veils share one loop. Each has a glowing crest on one
+  // side and dissolves to nothing on the other. Its width is signed, so the
+  // crest swings from the outside of the ring to the inside and the veil
+  // folds over itself. Every harmonic travels at its own speed and direction,
+  // so the shape keeps reforming instead of turning as one rigid object.
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    float s = fi * 1.618;
+    float dir = mod(fi, 2.0) < 0.5 ? 1.0 : -1.0;
+    float swell = 0.72 + 0.28 * sin(phase + s * 2.3);
 
-  float edgeDistance = (1.0 - abs(v_uv.y)) * v_width;
-  float rim = exp(-max(edgeDistance, 0.0) / 0.0037);
-  float rimLight = 0.86 + 0.14 * fresnel;
-  float edge = clamp(rim * rimLight, 0.0, 1.0);
-  vec3 edgeColor = mix(C_ORANGE, C_AMBER, 0.60);
-  edgeColor = mix(edgeColor, C_WHITE, 0.20 + specular * 0.20);
-  color = color * (1.0 - edge) + edgeColor * edge;
-  alpha += edge * (1.0 - alpha);
+    float centre = 0.60
+      + 0.042 * sin(2.0 * a + s * 2.1 + dir * phase)
+      + 0.028 * sin(3.0 * a + s * 3.7 - dir * phase) * swell
+      + 0.016 * sin(5.0 * a + s * 5.3 + 2.0 * dir * phase);
+    float w = 0.062 * sin(3.0 * a + s * 4.4 - dir * phase) * swell
+            + 0.030 * sin(2.0 * a + s * 1.3 + 2.0 * dir * phase)
+            + 0.012 * sin(7.0 * a + s - phase);
+    float aw = max(abs(w), 0.003);
+    float side = w < 0.0 ? -1.0 : 1.0;
 
-  float reflection = clamp(specular * 0.55, 0.0, 0.65);
-  color = color * (1.0 - reflection) + mix(C_ORANGE, C_AMBER, 0.40) * reflection;
-  alpha += reflection * (1.0 - alpha);
-  gl_FragColor = vec4(color, alpha);
+    // t runs 0 at the dissolving side to 1 at the crest.
+    float t = (d - centre + w) / (2.0 * side * aw);
+    float x = (t - 1.0) * 2.0 * aw;
+    float tc = clamp(t, 0.0, 1.0);
+
+    float fold = smoothstep(0.003, 0.022, aw);
+    float body = pow(tc, 1.8) * (1.0 - smoothstep(0.0, 0.010, x));
+    float crest = exp(-pow(x / 0.0045, 2.0)) + 0.35 * exp(-abs(x) / 0.018);
+    float threads = pow(0.5 + 0.5 * sin(t * (26.0 + fi * 4.0) + a * 2.0 + s), 6.0) * body;
+    float light = 0.30 + 0.70 * pow(0.5 + 0.5 * sin(a + s * 2.9 + dir * phase), 1.5);
+
+    col += mix(C_RED, C_ORANGE, tc * 0.7) * body * fold * light * 0.26;
+    col += C_ORANGE * threads * fold * light * 0.10;
+    col += mix(C_ORANGE, C_AMBER, 0.5) * crest * light * 0.42;
+    col += C_WHITE * exp(-pow(x / 0.0022, 2.0)) * light * 0.07;
+  }
+
+  // Overlaps add light; rescale instead of clipping so the hue never shifts.
+  float peak = max(col.r, max(col.g, col.b));
+  col /= max(1.0, peak);
+  gl_FragColor = vec4(col, clamp(peak, 0.0, 1.0));
 }
 `;
