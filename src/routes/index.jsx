@@ -151,6 +151,7 @@ function IntroStudio() {
             duration={duration}
             wide={wide}
             fragment={scene.fragment}
+            geometry={scene.geometry}
             background={scene.background}
             onTime={setTime}
             onEnded={handleEnded}

@@ -1,70 +1,64 @@
+export const SLAT_VERT = `
+attribute vec3 a_pos;
+attribute vec2 a_local;
+attribute float a_light;
+uniform float u_aspect;
+varying vec2 v_local;
+varying float v_light;
+void main() {
+  // Keeping clip W gives each separate pane perspective-correct shading.
+  gl_Position = vec4(a_pos.x * a_pos.z / u_aspect, a_pos.y * a_pos.z, 0.0, a_pos.z);
+  v_local = a_local;
+  v_light = a_light;
+}
+`;
+
 export const SLAT_SCENE_FRAG = `
 precision highp float;
-
-varying vec2 v_uv;
+varying vec2 v_local;
+varying float v_light;
+uniform float u_pixel;
 uniform float u_phase;
-uniform float u_aspect;
-uniform float u_wide;
 
-// The app's colour identity, Orange dominant.
-const vec3 C_DEEP = vec3(0.784, 0.239, 0.196);   // #C83D32
-const vec3 C_ORANGE = vec3(0.910, 0.475, 0.212); // #E87936
-const vec3 C_AMBER = vec3(0.961, 0.627, 0.353);  // #F5A05A
-const vec3 C_WHITE = vec3(0.957, 0.953, 0.961);  // #F4F3F5
-
-void paint(inout vec4 ink, float energy, vec3 color) {
-  float coverage = clamp(energy, 0.0, 1.0);
-  ink.rgb = ink.rgb * (1.0 - coverage) + color * coverage;
-  ink.a += coverage * (1.0 - ink.a);
-}
+const vec3 C_DEEP = vec3(0.78431373, 0.23921569, 0.19607843);
+const vec3 C_ORANGE = vec3(0.90980392, 0.47450980, 0.21176471);
+const vec3 C_AMBER = vec3(0.96078431, 0.62745098, 0.35294118);
+const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 
 void main() {
-  float phase = u_phase;
-  vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
+  vec2 p = v_local;
+  // Identical rectangular frames, with square tops and a small machined
+  // return at the lower-right corner, as in the repeated reference panes.
+  float radius = p.y < 0.0 ? (p.x > 0.0 ? 0.105 : 0.012) : 0.003;
+  vec2 q = abs(p) - vec2(0.24, 0.49) + radius;
+  float distance = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
+  float aa = max(u_pixel * 0.65, 0.00055);
+  float inside = 1.0 - smoothstep(-aa, aa, distance);
+  float edge = exp(-pow(distance / (0.0038 + aa * 0.55), 2.0));
+  float halo = exp(-abs(distance) / 0.009) * 0.28
+             + exp(-abs(distance) / 0.024) * 0.045;
 
-  // An open-ended sweep, never a closed shape: everything is a function of
-  // the horizontal position alone, so the curtain enters low on the right and
-  // leaves high on the right without ever curving back on itself.
-  float u = p.x;
-  float ends = smoothstep(0.02, 0.34, u);
+  float right = smoothstep(0.10, 0.225, p.x);
+  float top = smoothstep(0.473, 0.490, p.y);
+  float bottom = 1.0 - smoothstep(-0.490, -0.473, p.y);
+  float lowerLight = 1.0 - smoothstep(-0.36, 0.49, p.y);
+  float corner = exp(-pow((p.x - 0.201) / 0.087, 2.0)
+                     -pow((p.y + 0.424) / 0.123, 2.0));
+  float movingReflection = exp(-pow((p.y - 0.40 * sin(u_phase) - p.x * 0.22) / 0.16, 2.0));
+  float reflection = right * (0.24 + 0.76 * lowerLight + movingReflection * 0.24)
+                   + top * 0.12 + bottom * 0.055 + 0.035;
+  float rim = clamp((edge * 1.12 + halo) * reflection * v_light, 0.0, 1.0);
+  float caustic = clamp((edge + halo * 0.55) * corner * v_light * 0.95, 0.0, 1.0);
+  float body = inside * (0.014 + 0.022 * right + 0.024 * movingReflection * right) * v_light;
 
-  vec4 ink = vec4(0.0);
-
-  // Four staggered sheets overlap into a moire of fine vertical filaments.
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i);
-    float fall = 1.0 - fi * 0.22;
-
-    // Thin vertical strands, offset per sheet so the sheets interfere.
-    float col = fract((u + 1.4) * 150.0 + fi * 0.37);
-    float slat = smoothstep(0.0, 0.28, col) * (1.0 - smoothstep(0.72, 1.0, col));
-    float edge = exp(-pow(col / 0.09, 2.0)) + 0.5 * exp(-pow((1.0 - col) / 0.09, 2.0));
-
-    // The spine climbs from lower right to upper right; it is the brightest
-    // line and the curtain hangs from it, fading as it falls away.
-    float spine = -0.85 + 1.85 * smoothstep(-0.15, 1.05, u)
-                + 0.070 * sin(u * 2.8 + phase + fi * 0.9);
-    float dy = spine - p.y;
-    float below = step(0.0, dy);
-
-    float height = 0.62
-                 + 0.20 * sin(u * 4.4 - phase + fi * 1.2)
-                 + 0.08 * sin(u * 9.0 + 2.0 * phase);
-    float lift = clamp(dy / max(height, 0.10), 0.0, 1.0);
-
-    float body = (1.0 - smoothstep(0.35, 1.0, lift)) * below;
-    float lead = exp(-dy * 22.0) * below;
-    float halo = exp(dy * 12.0) * (1.0 - below) * 0.25;
-    float along = 0.72 + 0.28 * sin(u * 3.2 - 2.0 * phase + fi * 1.1);
-
-    vec3 bodyCol = mix(C_DEEP, C_ORANGE, 1.0 - lift);
-    vec3 leadCol = mix(C_ORANGE, C_AMBER, 1.0 - lift);
-
-    paint(ink, (body * 0.45 + halo) * slat * ends * along * fall, bodyCol);
-    paint(ink, (lead * 0.85 + body * edge * 0.50) * slat * ends * along * fall, leadCol);
-    paint(ink, lead * ends * along * fall * 0.30, C_WHITE);
-  }
-
-  gl_FragColor = ink;
+  vec3 color = C_DEEP * body;
+  float alpha = body;
+  vec3 reflectedColor = mix(C_ORANGE, C_AMBER, 0.36 * lowerLight);
+  color = color * (1.0 - rim) + reflectedColor * rim;
+  alpha += rim * (1.0 - alpha);
+  vec3 highlight = mix(C_AMBER, C_WHITE, 0.34 * corner);
+  color = color * (1.0 - caustic) + highlight * caustic;
+  alpha += caustic * (1.0 - alpha);
+  gl_FragColor = vec4(color, alpha);
 }
 `;

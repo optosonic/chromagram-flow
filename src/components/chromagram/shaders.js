@@ -225,6 +225,8 @@ uniform sampler2D u_bloom;
 uniform sampler2D u_glow;
 uniform vec2 u_texel;
 uniform vec3 u_bg;
+uniform float u_diffusion;
+uniform float u_detail;
 
 void main() {
   // Small optical defocus plus wider colored diffusion, with no amber tone map.
@@ -236,7 +238,8 @@ void main() {
   base += texture2D(u_scene, v_uv - vec2(0.0, px.y)) * 0.15;
   vec4 near = texture2D(u_bloom, v_uv);
   vec4 far = texture2D(u_glow, v_uv);
-  vec4 diffusion = near * 1.60 + far * 0.90;
+  vec4 diffusion = (near * 1.60 + far * 0.90) * u_diffusion;
+  base = mix(base, texture2D(u_scene, v_uv), u_detail);
 
   vec3 background = u_bg;
   vec3 c = background * (1.0 - clamp(diffusion.a, 0.0, 1.0)) + diffusion.rgb;

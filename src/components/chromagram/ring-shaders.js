@@ -1,75 +1,91 @@
-export const RING_SCENE_FRAG = `
+export const RING_VERT = `
 precision highp float;
-
-varying vec2 v_uv;
+attribute vec2 a_pos;
 uniform float u_phase;
 uniform float u_aspect;
-uniform float u_wide;
+varying vec3 v_position;
+varying vec3 v_normal;
+varying vec2 v_uv;
+varying float v_width;
 
-// Sampled from the reference: dark crimson recesses, saturated orange-red
-// body, warm white-orange on the peaks of the folds.
-const vec3 C_DEEP = vec3(0.541, 0.102, 0.059);   // #8A1A0F
-const vec3 C_BODY = vec3(0.910, 0.290, 0.157);   // #E84A28
-const vec3 C_PEAK = vec3(1.000, 0.494, 0.243);   // #FF7E3E
-const vec3 C_WHITE = vec3(1.000, 0.900, 0.840);
-
-void paint(inout vec4 ink, float energy, vec3 color) {
-  float coverage = clamp(energy, 0.0, 1.0);
-  ink.rgb = ink.rgb * (1.0 - coverage) + color * coverage;
-  ink.a += coverage * (1.0 - ink.a);
+// A single closed, curled membrane, not two painted annuli. Radial width
+// rotates into depth three times around the loop, making real fold crossings.
+vec3 surface(float a, float v) {
+  float p = u_phase;
+  float radius = 0.625 + 0.018 * sin(3.0 * a + 0.28 * sin(p))
+                       + 0.012 * sin(5.0 * a + 0.35 * cos(p) + 1.3)
+                       + 0.004 * sin(11.0 * a + 0.8 * v + 0.25 * sin(p));
+  float width = 0.066 + 0.011 * sin(3.0 * a - 0.30 * cos(p));
+  float twist = 3.0 * a + 0.42 * sin(2.0 * a + 0.25 * sin(p)) - p + 0.4;
+  float bow = 0.40 * (1.0 - v * v);
+  float r = radius + width * (v * cos(twist) + bow * sin(twist));
+  float z = 0.024 * sin(4.0 * a + 0.25 * sin(p))
+          + width * (v * sin(twist) - bow * cos(twist));
+  vec3 point = vec3(r * cos(a), r * sin(a) * 1.03, z);
+  float tiltX = 0.055 + 0.025 * sin(p);
+  float tiltY = -0.025 + 0.025 * cos(p);
+  point.yz = mat2(cos(tiltX), -sin(tiltX), sin(tiltX), cos(tiltX)) * point.yz;
+  point.xz = mat2(cos(tiltY), -sin(tiltY), sin(tiltY), cos(tiltY)) * point.xz;
+  return point;
 }
 
 void main() {
-  float phase = u_phase;
-  float breath = 0.5 - 0.5 * cos(phase);
+  float a = a_pos.x, v = a_pos.y;
+  vec3 point = surface(a, v);
+  vec3 along = surface(a + 0.0007, v) - point;
+  vec3 across = surface(a, v + 0.003) - point;
+  v_normal = normalize(cross(along, across));
+  v_position = point;
+  v_uv = a_pos;
+  v_width = 0.066 + 0.011 * sin(3.0 * a - 0.30 * cos(u_phase));
+  // The worst-case surface extent, including perspective, stays below .84.
+  gl_Position = vec4(point.x * 1.075 / u_aspect, point.y * 1.075, 0.0, 1.0 - point.z / 4.0);
+}
+`;
 
-  vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
-  p /= 0.96 + breath * 0.05;
-  float d = length(p);
-  float a = atan(p.y, p.x);
+export const RING_SCENE_FRAG = `
+precision highp float;
+varying vec3 v_position;
+varying vec3 v_normal;
+varying vec2 v_uv;
+varying float v_width;
 
-  vec4 ink = vec4(0.0);
+const vec3 C_RED = vec3(0.78431373, 0.23921569, 0.19607843);
+const vec3 C_ORANGE = vec3(0.90980392, 0.47450980, 0.21176471);
+const vec3 C_AMBER = vec3(0.96078431, 0.62745098, 0.35294118);
+const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 
-  // Two translucent sheets sit on top of each other, so the band reads as
-  // liquid with depth rather than one flat shape.
-  for (int i = 0; i < 2; i++) {
-    float fi = float(i);
-    float layerFall = 1.0 - fi * 0.45;
+void main() {
+  vec3 view = normalize(vec3(0.0, 0.0, 4.0) - v_position);
+  vec3 normal = normalize(v_normal);
+  if (dot(normal, view) < 0.0) normal = -normal;
+  vec3 reflected = reflect(-view, normal);
+  float facing = max(dot(normal, view), 0.0);
+  float fresnel = pow(1.0 - facing, 3.0);
 
-    // The boundary undulates like fabric caught in a breeze.
-    float und = 0.048 * sin(a * 3.0 + phase + fi * 0.9)
-              + 0.026 * sin(a * 5.0 - phase + 1.3 + fi)
-              + 0.016 * sin(a * 8.0 + 2.0 * phase + fi * 1.7);
-    float R = 0.625 - fi * 0.035;
-    float halfT = 0.115 + 0.010 * sin(a * 4.0 - phase);
-    float inner = R - halfT + und * 0.7;
-    float outer = R + halfT + und;
+  // Reflections come from surface orientation. They travel over the folds
+  // as the membrane rolls, rather than being a painted sinusoidal gradient.
+  float key = pow(max(dot(reflected, normalize(vec3(0.15, 0.75, 1.0))), 0.0), 20.0);
+  float fill = pow(max(dot(reflected, normalize(vec3(-0.75, -0.35, 0.70))), 0.0), 12.0);
+  float grazing = pow(max(dot(reflected, normalize(vec3(0.90, 0.10, 0.20))), 0.0), 60.0);
+  float specular = key * 0.85 + fill * 0.62 + grazing * 0.45;
+  float body = clamp(0.17 + (1.0 - facing) * 0.16 + fresnel * 0.34 + specular * 0.48, 0.0, 0.88);
+  vec3 pigment = mix(C_RED, C_ORANGE, 0.12 + 0.32 * clamp(specular, 0.0, 1.0));
+  vec3 color = pigment * body;
+  float alpha = body;
 
-    float t = clamp((d - inner) / max(outer - inner, 0.001), 0.0, 1.0);
-    // Soft, blurred boundaries: no hard line anywhere on the ring.
-    float band = smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.76, 1.0, t));
+  float edgeDistance = (1.0 - abs(v_uv.y)) * v_width;
+  float rim = exp(-max(edgeDistance, 0.0) / 0.0037);
+  float rimLight = 0.86 + 0.14 * fresnel;
+  float edge = clamp(rim * rimLight, 0.0, 1.0);
+  vec3 edgeColor = mix(C_ORANGE, C_AMBER, 0.60);
+  edgeColor = mix(edgeColor, C_WHITE, 0.20 + specular * 0.20);
+  color = color * (1.0 - edge) + edgeColor * edge;
+  alpha += edge * (1.0 - alpha);
 
-    // Ripples travelling across the band: glossy peaks, sunken troughs.
-    float ripple = 0.5 + 0.5
-      * sin(a * 6.0 + t * 7.0 - phase + fi * 1.3)
-      * sin(a * 11.0 - t * 4.0 + 2.0 * phase + fi);
-    float sheen = pow(clamp(ripple, 0.0, 1.0), 2.2);
-
-    vec3 color = mix(C_DEEP, C_BODY, 0.25 + 0.75 * sheen);
-    color = mix(color, C_PEAK, smoothstep(0.55, 0.95, sheen));
-
-    // Thousands of fine threads follow the flow of the boundary.
-    float threads = 0.5 + 0.5 * sin(a * 240.0 + 2.0 * sin(a * 3.0 + phase));
-    float threadMod = 0.80 + 0.20 * threads;
-
-    paint(ink, band * (0.40 + 0.55 * sheen) * threadMod * layerFall, color);
-
-    // Light pools on the inner and outer folds of the wave.
-    float rim = exp(-pow((d - inner) / 0.016, 2.0))
-              + exp(-pow((d - outer) / 0.016, 2.0));
-    paint(ink, rim * (0.35 + 0.65 * sheen) * layerFall * 0.85, mix(C_PEAK, C_WHITE, 0.45));
-  }
-
-  gl_FragColor = ink;
+  float reflection = clamp(specular * 0.55, 0.0, 0.65);
+  color = color * (1.0 - reflection) + mix(C_ORANGE, C_AMBER, 0.40) * reflection;
+  alpha += reflection * (1.0 - alpha);
+  gl_FragColor = vec4(color, alpha);
 }
 `;
