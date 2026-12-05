@@ -88,14 +88,17 @@ vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, 
   float a = mix(l.x, l.z, side);
   float ha = mix(bh.x, bh.z, side);
   float y = l.y + bh.y;
-  float e = min(ha - abs(a), min(2.0 * bh.y - y, y));
   float facing = abs(dot(rd, nrm));
+  // A wall seen nearly edge-on squeezes its lines below one pixel, which
+  // breaks them into dots. Widen them across the wall so they stay solid.
+  float wa = w / max(facing, 0.06);
+  float outline = max(stroke(ha - abs(a), wa * 1.4), stroke(min(2.0 * bh.y - y, y), w * 1.4));
   float fade = smoothstep(0.04, 0.30, facing) * (1.0 - smoothstep(17.0, 27.0, t));
   float panes = (stroke(ruled(y, 0.24), w * 0.8) * 0.55
-               + stroke(ruled(a + ha, 0.20), w * 0.8) * 0.30) * fade;
+               + stroke(ruled(a + ha, 0.20), wa * 0.8) * 0.30) * fade;
   float refl = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(a * 1.4 + y * 1.1 + phase + seed * TAU));
   float shade = mix(0.85, 0.55, side);
-  vec3 col = C_AMBER * (stroke(e, w * 1.4) + panes * (0.35 + 0.65 * refl)) * shade;
+  vec3 col = C_AMBER * (outline + panes * (0.35 + 0.65 * refl)) * shade;
   col += C_TINT * panes * refl * 0.35 * shade;
   return col;
 }
