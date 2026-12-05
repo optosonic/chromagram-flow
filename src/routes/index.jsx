@@ -80,6 +80,12 @@ function IntroStudio() {
     setTime(next);
   };
 
+  const handleScene = (id) => {
+    setSceneId(id);
+    const next = sceneById(id);
+    if (next.duration) handleDuration(next.duration);
+  };
+
   const handleRecord = async () => {
     const stage = stageRef.current;
     if (!stage || recording) return;
@@ -143,7 +149,7 @@ function IntroStudio() {
       </header>
 
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-4 py-2">
-        <SceneTabs scenes={SCENES} active={sceneId} onChange={setSceneId} />
+        <SceneTabs scenes={SCENES} active={sceneId} onChange={handleScene} />
         <StageShell width={strip ? stageWidth : undefined}>
           <SigilStage
             ref={stageRef}

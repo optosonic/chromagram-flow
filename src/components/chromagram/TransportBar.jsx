@@ -1,13 +1,15 @@
 import { Pause, Play, Repeat, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const DURATIONS = [4, 6, 8, 12, 30];
+const DURATIONS = [4, 6, 8, 12, 30, 60];
 
 const format = (value) => {
   const safe = Number.isFinite(value) ? Math.max(value, 0) : 0;
-  const seconds = Math.floor(safe);
-  const frames = Math.floor((safe - seconds) * 60);
-  return `00:${String(seconds).padStart(2, "0")}.${String(frames).padStart(2, "0")}`;
+  const whole = Math.floor(safe);
+  const frames = Math.floor((safe - whole) * 60);
+  const minutes = String(Math.floor(whole / 60)).padStart(2, "0");
+  const seconds = String(whole % 60).padStart(2, "0");
+  return `${minutes}:${seconds}.${String(frames).padStart(2, "0")}`;
 };
 
 export default function TransportBar({

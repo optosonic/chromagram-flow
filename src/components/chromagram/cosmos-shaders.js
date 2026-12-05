@@ -56,10 +56,10 @@ vec3 stars(vec2 p, float scale, float density, float size, float spikes, float l
   vec2 f = fract(g) - 0.5 - offset;
   float mag = pow(hash21(cell + 11.3), 5.0);
   float r = size * (0.55 + 0.9 * mag);
-  float rate = floor(1.0 + hash21(cell + 19.9) * 5.0);
+  float rate = floor(4.0 + hash21(cell + 19.9) * 12.0);
   float twinkle = 1.0
     + (0.18 + 0.30 * hash21(cell + 23.1)) * sin(rate * u_phase + hash21(cell + 29.7) * TAU)
-    + 0.10 * sin((rate + 3.0) * u_phase + hash21(cell + 31.3) * TAU);
+    + 0.10 * sin((rate + 7.0) * u_phase + hash21(cell + 31.3) * TAU);
   float light = exp(-dot(f, f) / (r * r));
   if (spikes > 0.0) {
     float len = 0.03 + 0.07 * mag;
@@ -67,6 +67,52 @@ vec3 stars(vec2 p, float scale, float density, float size, float spikes, float l
             + exp(-abs(f.y) / len) * exp(-pow(f.x / 0.012, 2.0))) * mag * 0.6;
   }
   return starTint(hash21(cell + 41.9)) * light * (0.25 + 0.75 * mag) * twinkle;
+}
+
+// Nearer stars share one slow heading, like a moving group. Two copies of
+// the layer travel half a loop apart and trade places while one is dark,
+// so the drift never has to reverse and the loop has no seam.
+vec3 drifting(vec2 p, float scale, float density, float size, float spikes, float layer, float reach) {
+  vec2 heading = vec2(0.96, 0.28);
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float t = fract(u_phase / TAU + float(k) * 0.5);
+    float weight = sin(t * 3.14159265);
+    sum += stars(p - heading * reach * (t - 0.5), scale, density, size, spikes, layer + float(k) * 5.0)
+         * weight * weight;
+  }
+  return sum;
+}
+
+void orionStar(inout vec3 col, vec2 q, vec2 pos, float b, vec3 tint) {
+  vec2 d = q - pos;
+  float r = 0.16 + 0.20 * b;
+  float light = exp(-dot(d, d) / (r * r)) + 0.12 * exp(-length(d) / (r * 2.5));
+  float seed = hash21(pos + 5.0);
+  float twinkle = 1.0 + 0.15 * sin(floor(4.0 + seed * 10.0) * u_phase + seed * TAU);
+  col += tint * light * (0.45 + 0.55 * b) * twinkle;
+}
+
+// Orion, plotted from the real positions of its stars (in degrees, east to
+// the left), kept small and slightly tilted so it sits in the field quietly.
+vec3 orion(vec2 p) {
+  vec2 q = (p - vec2(u_aspect * 0.37, 0.16)) / 0.022;
+  if (dot(q, q) > 220.0) return vec3(0.0);
+  q = mat2(cos(0.30), -sin(0.30), sin(0.30), cos(0.30)) * q;
+  vec3 blue = mix(C_WHITE, C_CYAN, 0.38);
+  vec3 col = vec3(0.0);
+  orionStar(col, q, vec2(-5.0, 7.4), 0.90, mix(C_WHITE, C_OCHRE, 0.70)); // Betelgeuse
+  orionStar(col, q, vec2(5.2, -8.2), 1.00, blue);                         // Rigel
+  orionStar(col, q, vec2(2.5, 6.35), 0.60, blue);                         // Bellatrix
+  orionStar(col, q, vec2(-3.1, -9.67), 0.50, C_WHITE);                    // Saiph
+  orionStar(col, q, vec2(-1.4, -1.94), 0.58, C_WHITE);                    // Alnitak
+  orionStar(col, q, vec2(-0.25, -1.2), 0.60, C_WHITE);                    // Alnilam
+  orionStar(col, q, vec2(0.8, -0.3), 0.48, C_WHITE);                      // Mintaka
+  orionStar(col, q, vec2(0.0, 9.93), 0.30, C_WHITE);                      // Meissa
+  orionStar(col, q, vec2(-0.05, -5.9), 0.28, C_WHITE);                    // sword
+  vec2 nebula = q - vec2(0.0, -5.4);
+  col += mix(C_WHITE, C_OCHRE, 0.35) * exp(-dot(nebula, nebula) / 0.20) * 0.12;
+  return col;
 }
 
 // Distant galaxies: a warm core, and for most a tilted disc with two
@@ -99,7 +145,7 @@ vec3 pulsar(vec2 p, float id) {
                      (hash11(id * 6.1 + 37.0) - 0.5) * 1.5);
   vec2 d = p - centre;
   if (dot(d, d) > 0.05) return vec3(0.0);
-  float rate = floor(10.0 + hash11(id * 8.7 + 41.0) * 14.0);
+  float rate = floor(24.0 + hash11(id * 8.7 + 41.0) * 30.0);
   float pulse = pow(0.5 + 0.5 * cos(rate * u_phase + hash11(id + 43.0) * TAU), 10.0);
   float ang = hash11(id * 2.9 + 47.0) * 3.14159265;
   d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
@@ -127,6 +173,9 @@ void main() {
   col += stars(p, 110.0, 0.22 + 0.45 * band * clear, 0.14, 0.0, 1.0) * 0.7;
   col += stars(p, 46.0, 0.14 + 0.16 * band, 0.085, 0.0, 2.0) * 0.9;
   col += stars(p, 15.0, 0.10, 0.05, 1.0, 3.0) * 1.1;
+  col += drifting(p, 34.0, 0.10, 0.075, 0.0, 4.0, 0.25) * 0.95;
+  col += drifting(p, 12.0, 0.05, 0.045, 1.0, 14.0, 0.45) * 1.1;
+  col += orion(p);
 
   for (int i = 0; i < 9; i++) col += galaxy(p, float(i) + 1.0);
   for (int i = 0; i < 5; i++) col += pulsar(p, float(i) + 1.0);

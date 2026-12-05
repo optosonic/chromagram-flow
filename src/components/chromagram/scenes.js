@@ -36,6 +36,7 @@ export const SCENES = [
     label: "Cosmic map",
     fragment: COSMOS_SCENE_FRAG,
     width: 9840,
+    duration: 60,
     diffusion: 0.6,
     detail: 1,
     background: [0, 0, 0],
