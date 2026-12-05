@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import SigilRenderer from "./SigilRenderer";
 
 const SigilStage = forwardRef(function SigilStage(
-  { playing, loop, duration, wide, fragment, geometry, diffusion, background, onTime, onEnded, className, style },
+  { playing, loop, duration, wide, width, fragment, geometry, diffusion, detail, background, onTime, onEnded, className, style },
   ref,
 ) {
   const canvasRef = useRef(null);
@@ -38,7 +38,7 @@ const SigilStage = forwardRef(function SigilStage(
 
     let renderer;
     try {
-      renderer = new SigilRenderer(canvas, { wide, fragment, geometry, diffusion, background });
+      renderer = new SigilRenderer(canvas, { wide, width, fragment, geometry, diffusion, detail, background });
     } catch (err) {
       setError(err.message || "This browser cannot render the sigil.");
       return undefined;
@@ -87,7 +87,7 @@ const SigilStage = forwardRef(function SigilStage(
       renderer.dispose();
       rendererRef.current = null;
     };
-  }, [wide, fragment, geometry, diffusion, background]);
+  }, [wide, width, fragment, geometry, diffusion, detail, background]);
 
   return (
     <div className="relative">

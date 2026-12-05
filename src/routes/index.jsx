@@ -35,9 +35,10 @@ function IntroStudio() {
   const [video, setVideo] = useState(null);
   const [canRecord, setCanRecord] = useState(false);
 
-  const stageWidth = wide ? WIDE_WIDTH : EXPORT_SIZE;
-  const stageDims = `${stageWidth} × ${EXPORT_SIZE}`;
   const scene = sceneById(sceneId);
+  const stageWidth = scene.width ?? (wide ? WIDE_WIDTH : EXPORT_SIZE);
+  const strip = stageWidth > EXPORT_SIZE;
+  const stageDims = `${stageWidth} × ${EXPORT_SIZE}`;
   const sceneIndex = Math.max(0, SCENES.findIndex((item) => item.id === sceneId));
 
   useEffect(() => {
@@ -137,27 +138,29 @@ function IntroStudio() {
         </div>
         <div className="text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.26em] text-white/30">
           <p>{stageDims}</p>
-          <p className="text-white/20">60 fps · {wide ? "wide master" : "square master"}</p>
+          <p className="text-white/20">60 fps · {strip ? "wide master" : "square master"}</p>
         </div>
       </header>
 
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-4 px-4 py-2">
         <SceneTabs scenes={SCENES} active={sceneId} onChange={setSceneId} />
-        <StageShell wide={wide}>
+        <StageShell width={strip ? stageWidth : undefined}>
           <SigilStage
             ref={stageRef}
             playing={playing}
             loop={loop}
             duration={duration}
             wide={wide}
+            width={scene.width}
             fragment={scene.fragment}
             geometry={scene.geometry}
             diffusion={scene.diffusion}
+            detail={scene.detail}
             background={scene.background}
             onTime={setTime}
             onEnded={handleEnded}
-            className={wide ? "block h-full w-full" : undefined}
-            style={wide ? undefined : { width: "min(58vh, 86vw)", height: "min(58vh, 86vw)" }}
+            className={strip ? "block h-full w-full" : undefined}
+            style={strip ? undefined : { width: "min(58vh, 86vw)", height: "min(58vh, 86vw)" }}
           />
         </StageShell>
         <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-white/25">

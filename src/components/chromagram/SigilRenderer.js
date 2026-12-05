@@ -17,8 +17,9 @@ function compile(gl, type, source) {
 }
 
 export default class SigilRenderer {
-  constructor(canvas, { wide = false, fragment = SCENE_FRAG, geometry = null, diffusion = 1, background = [5 / 255, 1 / 255, 1 / 255] } = {}) {
+  constructor(canvas, { wide = false, fragment = SCENE_FRAG, geometry = null, diffusion = 1, detail = 0, width = null, background = [5 / 255, 1 / 255, 1 / 255] } = {}) {
     this.diffusion = diffusion;
+    this.detail = detail;
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
@@ -32,8 +33,11 @@ export default class SigilRenderer {
     this.canvas = canvas;
     this.wide = wide;
     this.background = background;
-    this.width = wide ? WIDE_WIDTH : EXPORT_SIZE;
+    this.width = width ?? (wide ? WIDE_WIDTH : EXPORT_SIZE);
     this.height = EXPORT_SIZE;
+    if (this.width > gl.getParameter(gl.MAX_TEXTURE_SIZE)) {
+      throw new Error(`This device cannot render a ${this.width} px wide canvas.`);
+    }
     canvas.width = this.width;
     canvas.height = this.height;
 
@@ -156,7 +160,7 @@ export default class SigilRenderer {
       if (u.u_texel) gl.uniform2f(u.u_texel, 2.2 / this.width, 2.2 / this.height);
       if (u.u_bg) gl.uniform3f(u.u_bg, this.background[0], this.background[1], this.background[2]);
       if (u.u_diffusion) gl.uniform1f(u.u_diffusion, this.geometry?.diffusion ?? this.diffusion);
-      if (u.u_detail) gl.uniform1f(u.u_detail, this.geometry?.detail ?? 0);
+      if (u.u_detail) gl.uniform1f(u.u_detail, this.geometry?.detail ?? this.detail);
     });
   }
 
