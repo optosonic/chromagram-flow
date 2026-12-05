@@ -141,11 +141,14 @@ vec3 galaxy(vec2 p, float id) {
 // Pulsars: a steady point that flashes sharply at a fixed rate, with a
 // thin two-sided beam that only shows during the flash.
 vec3 pulsar(vec2 p, float id) {
-  vec2 centre = vec2((hash11(id * 4.3 + 31.0) - 0.5) * 2.0 * u_aspect * 0.9,
+  // One pulsar per seventh of the strip, placed at random inside its share,
+  // so they never bunch up at one end.
+  float slot = (id - 0.85 + 0.7 * hash11(id * 4.3 + 31.0)) / 7.0;
+  vec2 centre = vec2((slot - 0.5) * 2.0 * u_aspect * 0.94,
                      (hash11(id * 6.1 + 37.0) - 0.5) * 1.5);
   vec2 d = p - centre;
   if (dot(d, d) > 0.05) return vec3(0.0);
-  float rate = floor(24.0 + hash11(id * 8.7 + 41.0) * 30.0);
+  float rate = floor(6.0 + hash11(id * 8.7 + 41.0) * 6.0);
   float pulse = pow(0.5 + 0.5 * cos(rate * u_phase + hash11(id + 43.0) * TAU), 10.0);
   float ang = hash11(id * 2.9 + 47.0) * 3.14159265;
   d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
@@ -178,7 +181,7 @@ void main() {
   col += orion(p);
 
   for (int i = 0; i < 9; i++) col += galaxy(p, float(i) + 1.0);
-  for (int i = 0; i < 5; i++) col += pulsar(p, float(i) + 1.0);
+  for (int i = 0; i < 7; i++) col += pulsar(p, float(i) + 1.0);
 
   float peak = max(col.r, max(col.g, col.b));
   col /= max(1.0, peak);
