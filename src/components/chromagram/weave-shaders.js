@@ -22,10 +22,14 @@ vec4 frame(float x, float phase) {
 void main() {
   float phase = u_phase;
   vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
-  p = mat2(cos(0.32), -sin(0.32), sin(0.32), cos(0.32)) * p;
+  // On the wide canvas the sheet runs the full length of the strip and lies
+  // flatter, so it still clears the top and bottom edges.
+  float tilt = 0.32 / u_aspect;
+  p = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * p;
 
-  // The sheet dissolves at both ends, well inside the square.
-  float ends = 1.0 - smoothstep(0.42, 0.74, abs(p.x));
+  // The sheet dissolves at both ends, well inside the frame.
+  float reach = 0.74 * u_aspect;
+  float ends = 1.0 - smoothstep(reach - 0.32, reach, abs(p.x));
   float e = 0.004;
   vec4 f0 = frame(p.x, phase);
   vec4 f1 = frame(p.x + e, phase);
