@@ -6,9 +6,9 @@ uniform float u_phase;
 uniform float u_aspect;
 uniform float u_wide;
 
-const vec3 C_RED = vec3(0.78431373, 0.23921569, 0.19607843);
-const vec3 C_ORANGE = vec3(0.90980392, 0.47450980, 0.21176471);
-const vec3 C_AMBER = vec3(0.96078431, 0.62745098, 0.35294118);
+const vec3 C_RED = vec3(0.90196078, 0.27450980, 0.14901961);
+const vec3 C_ORANGE = vec3(0.90196078, 0.27450980, 0.14901961);
+const vec3 C_AMBER = vec3(0.92100000, 0.51200000, 0.43300000);
 const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 
 void main() {
