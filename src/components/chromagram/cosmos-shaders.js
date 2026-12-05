@@ -158,6 +158,14 @@ vec3 pulsar(vec2 p, float id) {
   return mix(C_WHITE, C_CYAN, 0.45) * (core * (0.35 + 0.65 * pulse) + (halo + beam * 0.8) * pulse);
 }
 
+// Planets sit on one shared line, the plane of the solar system, and shine
+// steadily: unlike stars they do not twinkle.
+void planet(inout vec3 col, vec2 p, float along, float r, float b, vec3 tint) {
+  float x = along * u_aspect;
+  vec2 d = p - vec2(x, 0.60 - 0.04 * x);
+  col += tint * (exp(-dot(d, d) / (r * r)) + 0.10 * exp(-length(d) / (r * 3.0))) * b;
+}
+
 void main() {
   vec2 p = (v_uv - 0.5) * 2.0 * vec2(u_aspect, 1.0);
 
@@ -179,6 +187,9 @@ void main() {
   col += drifting(p, 34.0, 0.10, 0.075, 0.0, 4.0, 0.25) * 0.95;
   col += drifting(p, 12.0, 0.05, 0.045, 1.0, 14.0, 0.45) * 1.1;
   col += orion(p);
+  planet(col, p, -0.30, 0.0090, 1.00, vec3(1.0, 0.95, 0.85));           // Jupiter
+  planet(col, p, 0.08, 0.0065, 0.80, vec3(1.0, 0.88, 0.62));            // Saturn
+  planet(col, p, 0.24, 0.0055, 0.75, mix(C_WHITE, C_OCHRE, 0.80));      // Mars
 
   for (int i = 0; i < 9; i++) col += galaxy(p, float(i) + 1.0);
   for (int i = 0; i < 7; i++) col += pulsar(p, float(i) + 1.0);
