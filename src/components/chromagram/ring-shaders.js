@@ -40,8 +40,10 @@ void main() {
     float side = w < 0.0 ? -1.0 : 1.0;
 
     // t runs 0 at the dissolving side to 1 at the crest.
-    float t = (d - centre + w) / (2.0 * side * aw);
-    float x = (t - 1.0) * 2.0 * aw;
+    // The crest sits exactly at centre + w, so it stays one unbroken line
+    // while the veil's width passes through zero at a fold.
+    float x = side * (d - centre - w);
+    float t = 1.0 + x / (2.0 * aw);
     float tc = clamp(t, 0.0, 1.0);
 
     float fold = smoothstep(0.003, 0.022, aw);
