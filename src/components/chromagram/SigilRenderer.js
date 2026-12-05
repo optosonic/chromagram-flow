@@ -17,7 +17,8 @@ function compile(gl, type, source) {
 }
 
 export default class SigilRenderer {
-  constructor(canvas, { wide = false, fragment = SCENE_FRAG, geometry = null, background = [5 / 255, 1 / 255, 1 / 255] } = {}) {
+  constructor(canvas, { wide = false, fragment = SCENE_FRAG, geometry = null, diffusion = 1, background = [5 / 255, 1 / 255, 1 / 255] } = {}) {
+    this.diffusion = diffusion;
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
@@ -154,7 +155,7 @@ export default class SigilRenderer {
       if (u.u_glow) gl.uniform1i(u.u_glow, 2);
       if (u.u_texel) gl.uniform2f(u.u_texel, 2.2 / this.width, 2.2 / this.height);
       if (u.u_bg) gl.uniform3f(u.u_bg, this.background[0], this.background[1], this.background[2]);
-      if (u.u_diffusion) gl.uniform1f(u.u_diffusion, this.geometry?.diffusion ?? 1);
+      if (u.u_diffusion) gl.uniform1f(u.u_diffusion, this.geometry?.diffusion ?? this.diffusion);
       if (u.u_detail) gl.uniform1f(u.u_detail, this.geometry?.detail ?? 0);
     });
   }

@@ -19,13 +19,12 @@ void main() {
 }
 `;
 
-export const SLAT_SCENE_FRAG = `
+export const SLAT_SCENE_FRAG = `#extension GL_OES_standard_derivatives : enable
 precision highp float;
 varying vec2 v_local;
 varying float v_light;
 varying vec2 v_half;
 varying float v_fade;
-uniform float u_pixel;
 uniform float u_phase;
 
 const vec3 C_DEEP = vec3(0.78431373, 0.23921569, 0.19607843);
@@ -41,11 +40,13 @@ void main() {
   float radius = (p.y < 0.0 && p.x > 0.0) ? min(0.10, h.x * 0.9) : 0.004;
   vec2 q = abs(p) - h + radius;
   float distance = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
-  float aa = max(u_pixel * 0.65, 0.00055);
+  // Measured per pixel, so panes turned edge-on keep a full-pixel line
+  // instead of breaking into shimmer.
+  float aa = max(fwidth(distance) * 0.75, 0.00055);
   float inside = 1.0 - smoothstep(-aa, aa, distance);
   float edge = exp(-pow(distance / (0.0038 + aa * 0.55), 2.0));
-  float halo = exp(-abs(distance) / 0.009) * 0.28
-             + exp(-abs(distance) / 0.024) * 0.045;
+  float halo = exp(-abs(distance) / 0.010) * 0.40
+             + exp(-abs(distance) / 0.032) * 0.09;
 
   float n = p.y / h.y;
   float right = smoothstep(0.40, 0.95, p.x / h.x);
@@ -59,7 +60,7 @@ void main() {
                    + top * 0.30 + bottom * 0.055 + 0.035;
   float rim = clamp((edge * 1.12 + halo) * reflection * v_light, 0.0, 1.0);
   float caustic = clamp((edge + halo * 0.55) * corner * v_light * 0.95, 0.0, 1.0);
-  float body = inside * (0.014 + 0.022 * right + 0.024 * movingReflection * right) * v_light;
+  float body = inside * (0.030 + 0.040 * right + 0.030 * movingReflection * right) * v_light;
 
   vec3 color = C_DEEP * body;
   float alpha = body;

@@ -152,6 +152,7 @@ function IntroStudio() {
             wide={wide}
             fragment={scene.fragment}
             geometry={scene.geometry}
+            diffusion={scene.diffusion}
             background={scene.background}
             onTime={setTime}
             onEnded={handleEnded}

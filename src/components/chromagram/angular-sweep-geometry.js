@@ -1,4 +1,4 @@
-const COUNT = 40;
+const COUNT = 34;
 const MARGIN = 0.03;
 const FLOATS = 9;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -24,12 +24,12 @@ export function buildAngularSweep(phase) {
     const t = index / (COUNT - 1);
     const u = 2 * t - 1;
     // Wide spacing at both ends, tightly packed through the middle.
-    const centerX = 0.62 * (0.45 * u + 0.55 * u * u * u) + 0.03 * Math.sin(phase + t * 2.8);
+    const centerX = 0.62 * (0.70 * u + 0.30 * u * u * u) + 0.03 * Math.sin(phase + t * 2.8);
     const top = -0.15 + 0.90 * smooth(0.05, 0.95, t) + 0.05 * Math.sin(phase + t * 4.0);
     const s = clamp01((t - 0.45) / 0.55);
     const bottom = -0.80 + 1.02 * (1 - Math.pow(1 - s, 2.2)) + 0.05 * Math.sin(phase + t * 5.0 + 1.0);
-    const turn = 0.25 + 1.17 * Math.sin((Math.PI / 2) * Math.min(t / 0.6, 1))
-               - 0.37 * Math.pow(Math.max(t - 0.6, 0) / 0.4, 2);
+    const turn = 0.25 + 0.95 * Math.sin((Math.PI / 2) * Math.min(t / 0.6, 1))
+               - 0.30 * Math.pow(Math.max(t - 0.6, 0) / 0.4, 2);
     const yaw = turn + 0.16 * Math.sin(phase + t * 3.0);
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const halfW = 0.20 - 0.08 * t;

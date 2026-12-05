@@ -13,6 +13,7 @@ export const SCENES = [
     id: "ring",
     label: "Fluid ring",
     fragment: RING_SCENE_FRAG,
+    diffusion: 0.6,
     background: [0, 0, 0],
   },
   {
