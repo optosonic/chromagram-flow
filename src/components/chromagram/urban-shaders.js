@@ -8,8 +8,8 @@ uniform float u_wide;
 
 #define TAU 6.283185307
 
-const vec3 C_OCHRE = vec3(0.90196078, 0.27450980, 0.14901961); // #E64626
-const vec3 C_TINT = vec3(0.92100000, 0.51200000, 0.43300000);
+const vec3 C_AMBER = vec3(0.80000000, 0.51764706, 0.00000000); // dark amber #CC8400
+const vec3 C_TINT = vec3(0.93000000, 0.70000000, 0.30000000);
 const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 const float CELL = 2.4;
 const float ROOF = 5.8;
@@ -82,7 +82,7 @@ vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, 
   if (nrm.y > 0.5) {
     float e = min(bh.x - abs(l.x), bh.z - abs(l.z));
     float inset = abs(e - 0.28 * min(bh.x, bh.z));
-    return C_OCHRE * (stroke(e, w * 1.4) + 0.40 * stroke(inset, w));
+    return C_AMBER * (stroke(e, w * 1.4) + 0.40 * stroke(inset, w));
   }
   float side = step(0.5, nrm.x);
   float a = mix(l.x, l.z, side);
@@ -95,7 +95,7 @@ vec3 facade(vec3 pos, vec3 rd, vec3 bc, vec3 bh, vec3 nrm, float t, float seed, 
                + stroke(ruled(a + ha, 0.20), w * 0.8) * 0.30) * fade;
   float refl = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(a * 1.4 + y * 1.1 + phase + seed * TAU));
   float shade = mix(0.85, 0.55, side);
-  vec3 col = C_OCHRE * (stroke(e, w * 1.4) + panes * (0.35 + 0.65 * refl)) * shade;
+  vec3 col = C_AMBER * (stroke(e, w * 1.4) + panes * (0.35 + 0.65 * refl)) * shade;
   col += C_TINT * panes * refl * 0.35 * shade;
   return col;
 }
@@ -110,7 +110,7 @@ vec3 ground(vec3 pos, float t, float phase) {
   float corridor = 1.0 - smoothstep(0.80, 0.86, abs(wn));
 
   float streets = min(ruled(pos.x, CELL), ruled(pos.z, CELL));
-  vec3 col = C_OCHRE * stroke(streets, w) * 0.22 * (1.0 - corridor);
+  vec3 col = C_AMBER * stroke(streets, w) * 0.22 * (1.0 - corridor);
 
   float inTracks = 1.0 - smoothstep(0.60, 0.62, abs(wn));
   float tc = abs(mod(wn + 0.6, 0.3) - 0.15);
@@ -133,19 +133,21 @@ vec3 ground(vec3 pos, float t, float phase) {
     float xt = dir * (-24.0 + 48.0 * fract(phase / TAU + fi * 0.37));
     float along = pos.x - xt;
     float across = wn - lane;
-    float body = (1.0 - smoothstep(1.10, 1.12, abs(along)))
+    float body = (1.0 - smoothstep(2.20, 2.22, abs(along)))
                * (1.0 - smoothstep(0.085, 0.095, abs(across)));
-    float shell = stroke(min(1.10 - abs(along), 0.085 - abs(across)), w);
+    float shell = stroke(min(2.20 - abs(along), 0.085 - abs(across)), w);
     float joints = stroke(ruled(along, 0.55), w * 0.8) * 0.6;
     trains += (shell + joints) * body;
     cover = max(cover, body);
-    vec2 lamp = vec2(along - dir * 1.2, across);
+    vec2 lamp = vec2(along - dir * 2.3, across);
     lamps += exp(-dot(lamp, lamp) / 0.0035);
   }
 
-  col += C_OCHRE * ((rails + kerb) * (1.0 - 0.7 * under) + canopy) * (1.0 - cover);
-  col += C_TINT * trains * 0.9;
-  col += C_WHITE * lamps * 0.8;
+  // The roof hides whatever passes beneath it.
+  float open = 1.0 - under;
+  col += C_AMBER * ((rails + kerb) * (1.0 - 0.7 * under) + canopy) * (1.0 - cover * open);
+  col += C_TINT * trains * 0.9 * open;
+  col += C_WHITE * lamps * 0.8 * open;
   return col;
 }
 

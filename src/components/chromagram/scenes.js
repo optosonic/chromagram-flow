@@ -46,7 +46,7 @@ export const SCENES = [
     id: "urban",
     label: "Urban grid",
     fragment: URBAN_SCENE_FRAG,
-    diffusion: 0.4,
+    diffusion: 0.15,
     detail: 1,
     background: [0, 0, 0],
   },
