@@ -1,6 +1,7 @@
 import { SCENE_FRAG } from "@/components/chromagram/shaders";
 import { RING_SCENE_FRAG } from "@/components/chromagram/ring-shaders";
 import AngularSweep from "@/components/chromagram/AngularSweep";
+import { WEAVE_SCENE_FRAG } from "@/components/chromagram/weave-shaders";
 
 export const SCENES = [
   {
@@ -20,6 +21,13 @@ export const SCENES = [
     id: "slats",
     label: "Angular sweep",
     geometry: AngularSweep,
+    background: [0, 0, 0],
+  },
+  {
+    id: "weave",
+    label: "Linear weave",
+    fragment: WEAVE_SCENE_FRAG,
+    diffusion: 0.45,
     background: [0, 0, 0],
   },
 ];
