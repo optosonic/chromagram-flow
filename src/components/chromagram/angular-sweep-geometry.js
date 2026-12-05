@@ -1,54 +1,69 @@
-const COUNT = 36;
-const HALF_WIDTH = 0.24;
-const HALF_HEIGHT = 0.49;
-const MARGIN = 0.065;
+const COUNT = 40;
+const MARGIN = 0.03;
+const FLOATS = 9;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const TRIANGLES = [0, 1, 2, 0, 2, 3];
 
-// A finite stack of identical upright panes. Only their rigid transforms vary;
-// there is no continuous curtain, displaced field, or off-screen continuation.
+const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
+const smooth = (a, b, x) => {
+  const k = clamp01((x - a) / (b - a));
+  return k * k * (3 - 2 * k);
+};
+
+// A run of upright panes whose size, spacing and facing all change along the
+// run, as in the reference: wide face-on panes with stepped tops on the left,
+// tall edge-on slivers in the middle, and panes on the right that hang from
+// above and stop along a steep, flattening arc. A slow wave travels through
+// tops, feet and facing so the stack flows instead of sliding as one block.
 export function buildAngularSweep(phase) {
   const panes = [];
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const roll = 0.055 * Math.sin(phase);
+  const roll = 0.03 * Math.sin(phase);
   const cr = Math.cos(roll), sr = Math.sin(roll);
   for (let index = 0; index < COUNT; index++) {
     const t = index / (COUNT - 1);
-    const rise = t * t * (3 - 2 * t);
-    const yaw = 0.14 + 1.08 * t + 0.30 * Math.sin(phase + t * 1.8);
+    const u = 2 * t - 1;
+    // Wide spacing at both ends, tightly packed through the middle.
+    const centerX = 0.62 * (0.45 * u + 0.55 * u * u * u) + 0.03 * Math.sin(phase + t * 2.8);
+    const top = -0.15 + 0.90 * smooth(0.05, 0.95, t) + 0.05 * Math.sin(phase + t * 4.0);
+    const s = clamp01((t - 0.45) / 0.55);
+    const bottom = -0.80 + 1.02 * (1 - Math.pow(1 - s, 2.2)) + 0.05 * Math.sin(phase + t * 5.0 + 1.0);
+    const turn = 0.25 + 1.17 * Math.sin((Math.PI / 2) * Math.min(t / 0.6, 1))
+               - 0.37 * Math.pow(Math.max(t - 0.6, 0) / 0.4, 2);
+    const yaw = turn + 0.16 * Math.sin(phase + t * 3.0);
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const centerX = -0.68 + 1.36 * t + 0.085 * Math.sin(phase + t * 2.8);
-    const centerY = -0.48 + 0.96 * rise + 0.075 * Math.sin(phase + t * 3.2);
-    const centerZ = -0.17 + 0.34 * t + 0.060 * Math.cos(phase + t * 2.4);
+    const halfW = 0.20 - 0.08 * t;
+    const halfH = (top - bottom) / 2;
+    const centerY = (top + bottom) / 2;
+    const centerZ = -0.17 + 0.34 * t;
+    const shear = 0.03 + 0.10 * (1 - t);
+    // Left panes dissolve downwards, right panes dissolve upwards.
+    const fade = smooth(0.55, 0.8, t) - (1 - smooth(0.35, 0.55, t));
     const light = 0.42 + 0.58 * Math.exp(-Math.pow((t - 0.62 - 0.12 * Math.sin(phase)) / 0.40, 2));
-    const corners = CORNERS.map(([sx, sySign]) => {
-      const localX = sx * (HALF_WIDTH + MARGIN);
-      const localY = sySign * (HALF_HEIGHT + MARGIN);
+    panes.push(CORNERS.map(([sx, syn]) => {
+      const localX = sx * (halfW + MARGIN);
+      const localY = syn * (halfH + MARGIN);
       const x = centerX + localX * cy;
-      const y = centerY + localY + localX * 0.035;
-      const z = centerZ + localX * sy;
-      const w = 4 - z;
+      const y = centerY + localY + localX * shear;
+      const w = 4 - (centerZ + localX * sy);
       const px = (x * cr - y * sr) * 4 / w;
       const py = (x * sr + y * cr) * 4 / w;
       minX = Math.min(minX, px); maxX = Math.max(maxX, px);
       minY = Math.min(minY, py); maxY = Math.max(maxY, py);
-      return [px, py, w, localX, localY, light];
-    });
-    panes.push(corners);
+      return [px, py, w, localX, localY, light, halfW, halfH, fade];
+    }));
   }
-  // Fit the OUTERMOST pane and its local halo, not just the bright spine.
-  // Recomputed at every phase, leaving at least 8% black on all square edges.
+  // Fit the whole stack, halo included, leaving black on every square edge.
   const fit = 1.64 / Math.max(maxX - minX, maxY - minY);
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-  const dx = 0.009 * Math.sin(phase), dy = 0.009 * Math.cos(phase);
-  const vertices = new Float32Array(COUNT * 6 * 6);
+  const vertices = new Float32Array(COUNT * 6 * FLOATS);
   let offset = 0;
   for (const pane of panes) {
     for (const corner of TRIANGLES) {
-      const [x, y, w, localX, localY, light] = pane[corner];
-      vertices.set([(x - cx) * fit + dx, (y - cy) * fit + dy, w, localX, localY, light], offset);
-      offset += 6;
+      const v = pane[corner];
+      vertices.set([(v[0] - cx) * fit, (v[1] - cy) * fit, ...v.slice(2)], offset);
+      offset += FLOATS;
     }
   }
-  return { vertices, fit };
+  return { vertices, fit, floats: FLOATS };
 }

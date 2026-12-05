@@ -2,14 +2,20 @@ export const SLAT_VERT = `
 attribute vec3 a_pos;
 attribute vec2 a_local;
 attribute float a_light;
+attribute vec2 a_half;
+attribute float a_fade;
 uniform float u_aspect;
 varying vec2 v_local;
 varying float v_light;
+varying vec2 v_half;
+varying float v_fade;
 void main() {
   // Keeping clip W gives each separate pane perspective-correct shading.
   gl_Position = vec4(a_pos.x * a_pos.z / u_aspect, a_pos.y * a_pos.z, 0.0, a_pos.z);
   v_local = a_local;
   v_light = a_light;
+  v_half = a_half;
+  v_fade = a_fade;
 }
 `;
 
@@ -17,6 +23,8 @@ export const SLAT_SCENE_FRAG = `
 precision highp float;
 varying vec2 v_local;
 varying float v_light;
+varying vec2 v_half;
+varying float v_fade;
 uniform float u_pixel;
 uniform float u_phase;
 
@@ -27,10 +35,11 @@ const vec3 C_WHITE = vec3(0.95686275, 0.95294118, 0.96078431);
 
 void main() {
   vec2 p = v_local;
-  // Identical rectangular frames, with square tops and a small machined
-  // return at the lower-right corner, as in the repeated reference panes.
-  float radius = p.y < 0.0 ? (p.x > 0.0 ? 0.105 : 0.012) : 0.003;
-  vec2 q = abs(p) - vec2(0.24, 0.49) + radius;
+  vec2 h = v_half;
+  // Each pane has its own size. Tops are square; the lower-right corner
+  // curls into a rounded foot, as on the hanging panes in the reference.
+  float radius = (p.y < 0.0 && p.x > 0.0) ? min(0.10, h.x * 0.9) : 0.004;
+  vec2 q = abs(p) - h + radius;
   float distance = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
   float aa = max(u_pixel * 0.65, 0.00055);
   float inside = 1.0 - smoothstep(-aa, aa, distance);
@@ -38,15 +47,16 @@ void main() {
   float halo = exp(-abs(distance) / 0.009) * 0.28
              + exp(-abs(distance) / 0.024) * 0.045;
 
-  float right = smoothstep(0.10, 0.225, p.x);
-  float top = smoothstep(0.473, 0.490, p.y);
-  float bottom = 1.0 - smoothstep(-0.490, -0.473, p.y);
-  float lowerLight = 1.0 - smoothstep(-0.36, 0.49, p.y);
-  float corner = exp(-pow((p.x - 0.201) / 0.087, 2.0)
-                     -pow((p.y + 0.424) / 0.123, 2.0));
-  float movingReflection = exp(-pow((p.y - 0.40 * sin(u_phase) - p.x * 0.22) / 0.16, 2.0));
+  float n = p.y / h.y;
+  float right = smoothstep(0.40, 0.95, p.x / h.x);
+  float top = smoothstep(h.y - 0.017, h.y, p.y);
+  float bottom = 1.0 - smoothstep(-h.y, -h.y + 0.017, p.y);
+  float lowerLight = 1.0 - smoothstep(-0.75, 1.0, n);
+  float corner = exp(-pow((p.x - 0.8 * h.x) / (0.4 * h.x), 2.0)
+                     -pow((p.y + h.y - 0.07) / 0.13, 2.0));
+  float movingReflection = exp(-pow((n - 0.8 * sin(u_phase) - p.x / h.x * 0.12) / 0.33, 2.0));
   float reflection = right * (0.24 + 0.76 * lowerLight + movingReflection * 0.24)
-                   + top * 0.12 + bottom * 0.055 + 0.035;
+                   + top * 0.30 + bottom * 0.055 + 0.035;
   float rim = clamp((edge * 1.12 + halo) * reflection * v_light, 0.0, 1.0);
   float caustic = clamp((edge + halo * 0.55) * corner * v_light * 0.95, 0.0, 1.0);
   float body = inside * (0.014 + 0.022 * right + 0.024 * movingReflection * right) * v_light;
@@ -59,6 +69,10 @@ void main() {
   vec3 highlight = mix(C_AMBER, C_WHITE, 0.34 * corner);
   color = color * (1.0 - caustic) + highlight * caustic;
   alpha += caustic * (1.0 - alpha);
-  gl_FragColor = vec4(color, alpha);
+
+  // Long ends dissolve into black inside the square instead of being cut.
+  float mask = mix(1.0, smoothstep(-1.0, -0.1, n), max(-v_fade, 0.0))
+             * mix(1.0, 1.0 - smoothstep(0.1, 1.0, n), max(v_fade, 0.0));
+  gl_FragColor = vec4(color, alpha) * mask;
 }
 `;
