@@ -148,7 +148,7 @@ vec3 pulsar(vec2 p, float id) {
                      (hash11(id * 6.1 + 37.0) - 0.5) * 1.5);
   vec2 d = p - centre;
   if (dot(d, d) > 0.05) return vec3(0.0);
-  float rate = floor(6.0 + hash11(id * 8.7 + 41.0) * 6.0);
+  float rate = floor(10.0 + hash11(id * 8.7 + 41.0) * 11.0);
   float pulse = pow(0.5 + 0.5 * cos(rate * u_phase + hash11(id + 43.0) * TAU), 10.0);
   float ang = hash11(id * 2.9 + 47.0) * 3.14159265;
   d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
